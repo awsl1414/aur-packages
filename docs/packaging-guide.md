@@ -263,30 +263,17 @@ DLAGENTS=('protocol::command [options]')
 - `%u` - 替换为下载 URL
 - `%o` - 替换为临时输出文件名（`<filename>.part`），脚本应写入此路径
 
-> **注意**：`%d`、`%s` 等变量在 makepkg 7.x 中**不会被替换**，会作为字面值传给命令。常见误用 `%d` 引用脚本所在目录——`source=` 中的本地文件始终位于 PKGBUILD 同目录（`$startdir`），直接用相对路径即可。
+> **注意**：makepkg 7.x 不会替换 `%d`、`%s`；它们不能用来定位配方或源目录。
 
 ### 常见陷阱
 
 1. **命令必须使用绝对路径**（如 `/usr/bin/bash` 而非 `bash`）。makepkg 在解析 DLAGENTS 时不会查找 `$PATH`，使用相对名称会触发 `下载程序 xxx 没有安装` 错误。
-
-2. **工作目录 = `$SRCDEST`**。makepkg 调用 DLAGENT 时 `pushd` 到 `$SRCDEST`（默认等于 `$startdir`）。引用 PKGBUILD 同目录下的脚本可直接用相对路径；若用户将 `SRCDEST` 指向其他目录，脚本应通过 `${BASH_SOURCE[0]}` 反查自身路径，或在 DLAGENTS 中使用绝对路径。
-
-3. **不要在 DLAGENT 中嵌套 `${}` 变量**。`source_<arch>` 数组中不能使用 `${CARCH}`，DLAGENTS 同样在 `.SRCINFO` 展开时会被替换；硬编码所需的 URL、路径或脚本名。
+2. **下载发生在 `$SRCDEST`**，本地源脚本则在配方所在的 `$startdir`。不要从缓存目录通过相对路径加载签名脚本；源文件尚未解包，`$srcdir` 也不能作为签名脚本的来源。
+3. **makepkg 先按空格拆分命令，再替换 `%u`、`%o`**。配置里的引号不具备 Shell 分词语义。不要把路径、URL 或输出名插入 Shell 程序文本；用带引号的环境变量和独立参数传递，并用含空格的配方和缓存路径验证。
 
 ### 示例：URL 签名（linuxqq-nt）
 
-QQ 的 deb 包下载需先请求 `im.qq.com/index/` 获取 `tgw_l7_route` cookie，再调用 `GetSign` RPC 换取带 sign 的临时链接——直接请求 `qqdl.gtimg.cn` 上的原始 URL 会被拒绝。处理方式：编写专用脚本封装签名流程，DLAGENT 在下载前调用该脚本。
-
-```bash
-source=("${_pkgname}.sh" "linuxqq-get-url.sh")
-source_x86_64=('https://qqdl.gtimg.cn/.../QQ_xxx_amd64_01.deb')
-# ... 其他架构 ...
-
-# 脚本约定两种调用模式：
-#   1. 独立调用：linuxqq-get-url.sh <arch>            输出带 sign 的 URL
-#   2. DLAGENT：  linuxqq-get-url.sh --dlagent <url> <output>  签名并写入 <output>
-DLAGENTS=('https::/usr/bin/bash linuxqq-get-url.sh --dlagent %u %o')
-```
+QQ 的 deb 下载需要先向上游请求临时签名。具体实现以 [`packages/linuxqq-nt/PKGBUILD`](../packages/linuxqq-nt/PKGBUILD) 的 `DLAGENTS` 和 [`linuxqq-get-url.sh`](../packages/linuxqq-nt/linuxqq-get-url.sh) 为准：脚本路径锚定 `$startdir`，稳定下载 URL 仍保留在 `source_<arch>` 中。
 
 ### 参考
 
