@@ -111,12 +111,8 @@ AppImage 包几乎捆绑所有依赖，`depends` 只需列出**未捆绑的系�
 depends=('fontconfig' 'freetype2' 'hicolor-icon-theme')
 ```
 
-Electron 包依赖声明应覆盖主二进制链接的系统库：
-
-```bash
-# Electron 主二进制链接的系统库
-depends=('nss' 'alsa-lib' 'gtk3' 'at-spi2-core' 'libsecret' 'libxkbfile' 'zeromq')
-```
+Electron 包的系统库声明另见 [electron-packaging.md](electron-packaging.md)「依赖声明」，
+本文档只保留通用的分析步骤。
 
 ### 运行时加载依赖 [推荐实践]
 
@@ -371,6 +367,54 @@ conflicts=('trae' 'trae-bin')
 Electron 应用使用系统 Electron 还是捆绑上游运行时、`chrome-sandbox` 的 SUID 处理、
 跨平台产物剪裁、依赖声明与桌面集成，全部以
 [electron-packaging.md](electron-packaging.md) 为唯一来源，本文档不重复。
+
+---
+
+## 预编译包通用规则
+
+tarball / deb / AppImage / Electron 分发都以 `cp -a` 或 `bsdtar` 落地，以下三条对所有形态都适用。
+
+### source 文件排除 [项目约定]
+
+makepkg 将 `source=()` 中的本地文件和下载的源码包以符号链接形式放入 `${srcdir}/`，与解包内容混合。
+按文件名模式显式排除，避免包内出现指向 `$HOME/.cache/` 的悬空链接：
+
+```bash
+for f in "${srcdir}"/*; do
+    case "${f##*/}" in
+        "${_pkgname}.sh"|"${_pkgname}.desktop"|*.tar.*|*.deb|*.AppImage) continue ;;
+    esac
+    cp -a "$f" "${pkgdir}/opt/${_installdir}/"
+done
+```
+
+### 构建选项 [项目约定]
+
+预编译二进制包使用 `options=('!strip' '!debug')`，避免破坏符号表。源码编译包不适用（见「源码编译」）。
+
+### 启动脚本 [项目约定]
+
+支持用户通过配置文件传递自定义参数：
+
+```bash
+#!/bin/bash
+XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+if [[ -f "${XDG_CONFIG_HOME}/${pkgname}-flags.conf" ]]; then
+    mapfile -t USER_FLAGS <<<"$(grep -v '^#' "${XDG_CONFIG_HOME}/${pkgname}-flags.conf")"
+fi
+exec /opt/${pkgname}/${binary} "${USER_FLAGS[@]}" "$@"
+```
+
+参数展开中用 `$HOME` 而非 `~`（`~` 在引号内不展开）。
+
+**路径耦合风险**：启动脚本里的二进制路径与 PKGBUILD 的 `_installdir` 隐式耦合——改了安装路径却没同步
+脚本，构建不报错、运行时 `No such file or directory`。在 PKGBUILD 中标注：
+
+```bash
+# NOTE: launcher.sh hardcodes /opt/${pkgname}/${binary}
+# If _installdir changes, the launcher script must also be updated.
+install -Dm755 "${srcdir}/launcher.sh" "${pkgdir}/usr/bin/${pkgname}"
+```
 
 ---
 

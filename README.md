@@ -45,6 +45,7 @@ uv run --package aur-metadata aur-metadata
 | [`projects/aur-metadata/docs/api.md`](projects/aur-metadata/docs/api.md) | HTTP API 契约（路由、响应、业务码） |
 | [`docs/adding-a-package.md`](docs/adding-a-package.md) | 添加新软件包的完整流程 |
 | [`docs/packaging-guide.md`](docs/packaging-guide.md) | PKGBUILD 打包规范 |
+| [`docs/electron-packaging.md`](docs/electron-packaging.md) | Electron 包：系统运行时 vs 捆绑、sandbox、产物剪裁 |
 | [`docs/troubleshooting.md`](docs/troubleshooting.md) | 各包已知运行时问题与处理 |
 | [`openspec/`](openspec/) | 行为规格与变更提案（spec-driven，归档后合入 `openspec/specs/`） |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 贡献流程（分支、commit 规范） |

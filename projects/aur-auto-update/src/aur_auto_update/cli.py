@@ -55,6 +55,9 @@ def _format_report(pkgbuild: Path, report: ElectronReport) -> str:
         lines.append(f"产物架构: {arch.value}")
     lines.append("依据:")
     lines.extend(f"  - {reason}" for reason in report.reasons)
+    if report.notes:
+        lines.append("注意:")
+        lines.extend(f"  - {note}" for note in report.notes)
     lines.append(
         "结论: system（应用装 /usr/lib/<pkgname>/，depends 含 electron主版本号）"
         if report.decision is Decision.SYSTEM

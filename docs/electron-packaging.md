@@ -16,15 +16,17 @@ uv run --package aur-auto-update aur-auto-update --inspect-electron packages/<pk
 Arch 官方 [Electron package guidelines](https://wiki.archlinux.org/title/Electron_package_guidelines)
 要求**优先使用系统 Electron**，只有不满足条件时才允许捆绑上游运行时。
 
-判定顺序（逐条检查，命中即停）：
+判定分两类条件：**阻断项**命中即判为捆绑并停止；**提示项**不影响结论，只要求落地时按特定写法处理。
 
 | 检查项 | 命令 | 结论 |
 | --- | --- | --- |
 | 上游 Electron 版本 | `strings opt/<App>/<binary> \| grep -oP 'Electron/\K[0-9.]+'`，或读 `<app>/version` | 得到 `X.Y.Z`，记主版本 `X` |
 | Arch 官方是否提供该主版本 | `pacman -Ss '^electronX$'`（官方只打包[当前受支持的版本](https://archlinux.org/packages/?q=electron)） | 有 → 继续；无 → **捆绑** |
 | 原生模块是否全部 N-API | `strings <module>.node \| grep napi_register_module_v1` | 全部命中 → 可换系统 Electron；出现 `node_module_register` / `node_register_module_v1` → **捆绑** |
-| 是否要求 `ELECTRON_RUN_AS_NODE=1` | 启动脚本里的 `bin/node` shim、CLI 入口 | 需要 → 参考官方 `code` 的 `code.sh`，仍可用系统 Electron |
+| 是否要求 `ELECTRON_RUN_AS_NODE=1` | 启动脚本里的 `bin/node` shim、CLI 入口 | 需要 → **不改变结论**，仍可用系统 Electron，但启动器必须按官方 `code.sh` 分两个入口 |
 | 是否自带自更新 | 包内有无 `electron-updater` + `app-update.yml` | 有 → 不换（自更新会拉回完整运行时） |
+
+阻断项为：主版本未知、官方无同主版本包、存在传统 ABI 原生模块、上游内置自更新。
 
 **主版本对不上时不要换。** 用 AUR 的 `electronNN-bin` 顶替系统包，等于放弃系统包的安全更新，
 还引入跨多个大版本的 ABI 风险，收益不成立。
@@ -76,6 +78,19 @@ APPDIR="/usr/lib/@appname@"
 exec /usr/bin/electron@electronversion@ "${APPDIR}/app.asar" "$@"
 ```
 
+### 上游要求 ELECTRON_RUN_AS_NODE 时 [推荐实践]
+
+应用若把 Electron 同时当 Node 用（自带 `bin/node` shim、CLI 子命令），**不要**为此放弃系统 Electron；
+按官方 `code` 包的 `code.sh` 写法分成两路：环境变量 `ELECTRON_RUN_AS_NODE=1` 时直接
+`exec electron"$@"`，否则走 GUI 入口。本仓库 `wechat-devtools-bin` 的 `bin/node` 就是这类 shim：
+
+```bash
+[[ "${ELECTRON_RUN_AS_NODE:-}" == "1" ]] && exec /usr/bin/electron@electronversion@ "$@"
+exec /usr/bin/electron@electronversion@ "${APPDIR}/app.asar" "$@"
+```
+
+判定为 `system` 时，`--inspect-electron` 会在「注意」段提示这一点。
+
 **前置验证**：上游若用 `process.resourcesPath` 或 `fs` 读取 Electron 安装目录下的资源
 （常见于 VSCode 系 fork），必须在启动器里补 `--require` 路径补丁。走不通就退回捆绑方案，
 不要堆叠 monkey-patch。
@@ -98,48 +113,12 @@ package() {
 > 本仓库的 venv 类包则用 `_installdir="/opt/${pkgname}"` 配合 `"${pkgdir}${_installdir}"`——
 > 两种写法不要混用，否则安装路径会变成 `/opt/opt/...`。
 
-### source 文件排除（所有预编译包的通用规则）
+### 启动器与构建选项
 
-`source=()` 中的本地文件与下载的源码包以符号链接形式进入 `${srcdir}/`，按文件名模式排除后再
-`cp -a`，避免包内出现指向 `$HOME/.cache/` 的悬空链接：
-
-```bash
-for f in "${srcdir}"/*; do
-    case "${f##*/}" in
-        "${_pkgname}.sh"|"${_pkgname}.desktop"|*.tar.*|*.deb|*.AppImage) continue ;;
-    esac
-    cp -a "$f" "${pkgdir}/opt/${_installdir}/"
-done
-```
-
-### 构建选项
-
-Electron 预编译二进制包使用 `options=('!strip' '!debug')`，避免破坏符号表。
-
-### 启动脚本
-
-支持用户通过 `${XDG_CONFIG_HOME}/<pkgname>-flags.conf` 传递自定义参数：
-
-```bash
-#!/bin/bash
-XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-if [[ -f "${XDG_CONFIG_HOME}/${pkgname}-flags.conf" ]]; then
-    mapfile -t USER_FLAGS <<<"$(grep -v '^#' "${XDG_CONFIG_HOME}/${pkgname}-flags.conf")"
-fi
-exec /opt/${pkgname}/${binary} "${USER_FLAGS[@]}" "$@"
-```
-
-注意：参数展开中使用 `$HOME` 而非 `~`，因为 `~` 在引号内不会被展开。
-
-**路径耦合风险**：启动脚本中的二进制路径（如 `/opt/${pkgname}/${binary}`）与 PKGBUILD 的
-`_installdir` 存在隐式耦合。如果 PKGBUILD 修改了安装路径但未同步更新 launcher 脚本，构建不会
-报错但运行时静默失败（`No such file or directory`）。建议在 PKGBUILD 中标注耦合关系：
-
-```bash
-# NOTE: launcher.sh hardcodes /opt/${pkgname}/${binary}
-# If _installdir changes, the launcher script must also be updated.
-install -Dm755 "${srcdir}/launcher.sh" "${pkgdir}/usr/bin/${pkgname}"
-```
+`source` 符号链接排除、`options=('!strip' '!debug')`、`flags.conf` 启动脚本模板属于**所有预编译包的
+通用规则**，唯一来源为 [packaging-guide.md](packaging-guide.md)「预编译包通用规则」，此处不重复。
+Electron 包在其基础上只需要额外处理本节的主题：系统 Electron 的启动器（上一节）或捆绑方案的
+`chrome-sandbox`（下节）。
 
 ### chrome-sandbox 处理
 
@@ -188,11 +167,12 @@ depends=('gtk3' 'nss' 'alsa-lib' 'at-spi2-core' 'cups' 'libdrm' 'mesa' 'libxkbco
 
 ## 七、桌面集成 [推荐实践]
 
+图标目录、`Icon=` 写法、许可证字段属于通用规则，见 [packaging-guide.md](packaging-guide.md)「图标安装」与「license」。
+Electron 包额外需要注意两点：
+
 - `.desktop` 的 `Exec=` 必须指向本仓库安装的启动器（`/usr/bin/<pkgname>`），不能残留上游 `/opt/...` 绝对路径
 - `StartupWMClass` 与上游窗口类一致（`xprop WM_CLASS` 实测），否则任务栏图标分组失效
-- 图标装到 `hicolor`，文件名与 `Icon=` 字段一致（不含扩展名）
-- 许可证：包内通常含 `LICENSE.electron.txt` 与 `LICENSES.chromium.html`，按上游实际文件安装；
-  `license=` 用 SPDX 标识符，非标准许可证用 `LicenseRef-`
+- 许可证：Electron 分发额外带 `LICENSE.electron.txt` 与 `LICENSES.chromium.html`，按上游实际文件安装
 
 ## 八、常见失败模式
 
@@ -213,6 +193,7 @@ uv run --package aur-auto-update aur-auto-update --inspect-electron packages/orc
 ```
 
 输出上游 Electron 版本、系统是否提供同主版本包、原生模块的 ABI 类型分布，并给出结论
-（`system` / `bundle`）。判定依赖本机已有解包产物（`src/` 或 `pkg/`）；未解包时先执行
+（`system` / `bundle`）。「依据」段是得出该结论的原因；「注意」段不改变结论，只列落地时要处理的事
+（如 `ELECTRON_RUN_AS_NODE` 需要双入口启动器）。判定依赖本机已有解包产物（`src/` 或 `pkg/`）；未解包时先执行
 `makepkg --nobuild`（会下载并解包到 `src/`）或手动解包。不要加 `--noextract`——它会跳过解包，
 `src/` 里不会出现产物。
