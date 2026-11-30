@@ -72,12 +72,16 @@ class ElectronProbe:
 
 @dataclass(frozen=True)
 class ElectronReport:
-    """判定结果与依据。"""
+    """判定结果与依据。
+
+    ``reasons`` 是得出该结论的原因；``notes`` 不改变结论，只提醒落地时要注意的事项。
+    """
 
     decision: Decision
     probe: ElectronProbe
     official_major_available: bool
     reasons: tuple[str, ...]
+    notes: tuple[str, ...] = field(default_factory=tuple)
 
 
 def _read_strings(path: Path, needles: tuple[bytes, ...]) -> set[bytes]:
@@ -276,7 +280,16 @@ def probe_electron(root: Path, *, pkgbuild: Path | None = None) -> ElectronProbe
 
 
 def decide(probe: ElectronProbe, *, official_available: bool) -> ElectronReport:
-    """按判定表给出结论。命中任一捆绑条件即返回 bundle。"""
+    """按判定表给出结论。
+
+    判定表有两类条目，结论必须与 ``docs/electron-packaging.md`` 一致：
+
+    - 命中即 **bundle**：主版本未知、官方无同主版本包、存在传统 ABI 原生模块、
+      上游内置自更新
+    - 不改变结论但需提示：``ELECTRON_RUN_AS_NODE``——这类应用仍可用系统
+      Electron，只是启动器要按官方 ``code.sh`` 的写法区分 GUI 与 CLI 两种入口，
+      因此只进 ``notes`` 而不进 ``reasons``
+    """
     reasons: list[str] = []
 
     if probe.major is None:
@@ -307,14 +320,17 @@ def decide(probe: ElectronProbe, *, official_available: bool) -> ElectronReport:
             reasons=tuple(reasons),
         )
 
-    note = "全部原生模块为 N-API" if probe.native_modules else "未发现带 ABI 约束的原生模块"
+    abi = "全部原生模块为 N-API" if probe.native_modules else "未发现带 ABI 约束的原生模块"
+    notes: list[str] = []
     if probe.run_as_node:
-        note += "；上游使用 ELECTRON_RUN_AS_NODE，启动器需参考官方 code.sh"
+        notes.append("上游使用 ELECTRON_RUN_AS_NODE，启动器需按官方 code.sh 区分 GUI 与 CLI 入口")
+
     return ElectronReport(
         decision=Decision.SYSTEM,
         probe=probe,
         official_major_available=True,
-        reasons=(note,),
+        reasons=(abi,),
+        notes=tuple(notes),
     )
 
 

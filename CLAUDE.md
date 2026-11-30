@@ -110,11 +110,8 @@ uv run ty check projects/
 
 ## 禁止使用弃用功能
 
-不得新增使用任何已弃用 / 已移除 / 已 EOL 的 API、库、CLI 参数或配置项。发现弃用代码时不要保留旧写法，
-**改为官方当前推荐写法**：标准库用 `datetime.now(UTC)` 而非 `utcnow()`、`importlib.metadata` /
-`importlib.resources` 而非 `pkg_resources` / `imp` / `distutils`、Pydantic 用 `model_config = ConfigDict()`
-与 `model_dump()` 而非 `class Config:` / `.dict()`；其它库以当前版本官方文档为准（可用 context7 查询）。
-不确定是否弃用时先查文档，不要凭记忆断言。
+不得新增使用任何已弃用 / 已移除 / 已 EOL 的 API、库、CLI 参数或配置项；发现旧写法直接改成官方当前推荐写法，
+不要保留兼容分支或只加注释。具体替换对照表见 `.claude/rules/no-deprecated.md`（处理 `projects/**/*.py` 时加载）。
 <!-- End of Rulesync -->
 
 ## graphify

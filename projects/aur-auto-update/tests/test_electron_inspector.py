@@ -135,6 +135,27 @@ class TestDecision:
         _write_node_module(tmp_path / "pty.node", napi=True)
         report = decide(probe_electron(tmp_path), official_available=True)
         assert report.decision is Decision.SYSTEM
+        assert report.notes == ()
+
+    def test_run_as_node_is_advisory_not_blocking(self, tmp_path: Path) -> None:
+        """判定表把 ELECTRON_RUN_AS_NODE 列为提示项：不改变结论，只要求双入口启动器"""
+        _write_app(tmp_path, strings=b"Electron/41.0.3")
+        (tmp_path / "bin").mkdir()
+        (tmp_path / "bin" / "node").write_text("#!/bin/bash\nELECTRON_RUN_AS_NODE=1 exec ./x\n")
+        report = decide(probe_electron(tmp_path), official_available=True)
+        assert report.decision is Decision.SYSTEM
+        assert any("code.sh" in note for note in report.notes)
+        # 提示项不得混进 reasons，否则会被读成捆绑依据
+        assert not any("RUN_AS_NODE" in reason for reason in report.reasons)
+
+    def test_bundle_ignores_advisory_note(self, tmp_path: Path) -> None:
+        """已判 bundle 时提示项不再输出，避免与结论互相矛盾"""
+        _write_app(tmp_path, strings=b"Electron/45.4.1")
+        (tmp_path / "bin").mkdir()
+        (tmp_path / "bin" / "node").write_text("#!/bin/bash\nELECTRON_RUN_AS_NODE=1 exec ./x\n")
+        report = decide(probe_electron(tmp_path), official_available=False)
+        assert report.decision is Decision.BUNDLE
+        assert report.notes == ()
 
     def test_bundle_when_official_major_missing(self, tmp_path: Path) -> None:
         _write_app(tmp_path, strings=b"Electron/45.4.1")
