@@ -46,6 +46,9 @@ htmlcov/
 .claude/settings.local.json
 .claude/plans/
 
+# rulesync / graphify 备份文件（安装钩子时生成，可随时重建）
+*.graphify-bak
+
 # macOS
 .DS_Store
 
