@@ -36,8 +36,8 @@ uv run --package aur-metadata aur-metadata debug-extract <包名>  # 试提取�
 uv run --package aur-metadata aur-metadata healthcheck           # 探测自身端口是否就绪
 
 # 测试（pytest 配置在各成员 pyproject，须在成员目录内执行）
-cd projects/aur-auto-update && uv run pytest
-cd projects/aur-metadata && uv run pytest
+(cd projects/aur-auto-update && uv run pytest)
+(cd projects/aur-metadata && uv run pytest)
 
 # 代码检查（ruff/ty 配置在根 pyproject，仓库根执行）
 uv run ruff check projects/
@@ -81,12 +81,12 @@ uv run ty check projects/
 - 两个成员同仓同步发布，升级接口时直接改调用方，不留 shim
 - 发现仅因历史原因存在的兼容层，直接删除并在同一变更里改完所有调用点
 
-判断口诀：**跨进程/跨仓库/用户可见 = 对外；同一次提交能一起改掉的 = 对内。**
+边界以是否有外部调用方为准；已发布的 HTTP 契约不会因仓库内的客户端能同步修改而变成内部接口。
 
 ## 添加新软件包
 
-完整三步流程（PKGBUILD → `projects/aur-metadata/configs/packages.toml` 注册 → `config.yaml` 配置）以
-`docs/adding-a-package.md` 为唯一来源，不在其他文件重复。
+新 AUR 包接入可用 `/aur-package-onboarding`；不支持该 skill 的工具按 `docs/adding-a-package.md` 操作。
+打包和接入规范以 `docs/` 为准。
 
 ## 提交规范
 
@@ -107,12 +107,10 @@ uv run ty check projects/
 `CLAUDE.md` 末尾的 graphify 段由 `graphify claude install` 维护，位于生成围栏之外，可手工保留。
 协同工具（rulesync / OpenSpec / graphify）一律使用 latest 版本，不锁大版本；升级后重跑生成命令并提交产物。
 
-## 外部 skills
+## Skills 的维护入口
 
-`.claude/skills/` 下的 `humanizer`、`agents-md`、`writing-code-comments` 来自 `rulesync.jsonc` 的
-`sources`，由 `rulesync install` 安装到 `.rulesync/skills/.curated/`（不入库）后本次生成产出。
-版本由 `rulesync.lock`（提交入库）钉在具体 commit；改动 skill 内容只能改上游或改 `ref`，
-不要直接编辑生成的目录——下次 `install && generate` 会覆盖。本地同名 skill 优先级高于 .curated。
+本地 skill 编辑 `.rulesync/skills/`，不直接改生成的 `.claude/skills/`。
+外部 skill 的来源由 `rulesync.jsonc` 声明、`rulesync.lock` 固定；用 `rulesync install` 恢复缓存，再生成。
 
 ## 禁止使用弃用功能
 

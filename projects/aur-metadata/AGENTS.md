@@ -28,10 +28,8 @@ src/aur_metadata/
   中间插入新条目会静默挂错包
 - **schema 演进采用删库重建**：采集结果可由定时任务再生，升级 schema 时删数据文件重启即可；
   改 `db/schema.sql` 时必须同步对齐 `models/` 的 ORM 字段
-- Docker 构建**上下文必须是仓库根**（Dockerfile 需 COPY 根 `uv.lock` 与各成员 pyproject）：
-  `docker build -f projects/aur-metadata/Dockerfile .`；成员目录内直接 `docker build .` 会失败
-- 数据目录挂载宿主 `./data`：rootful Docker 由入口脚本改属主后降权；rootless Docker/podman
-  无 `CAP_CHOWN`，需先 `chmod 0777 ./data`。修改入口脚本必须保留这条判断，否则退化为无限重启
+- Docker 构建上下文必须是仓库根，Dockerfile 依赖根 `uv.lock`；构建和部署命令见本成员 `README.md`。
+- 修改容器入口脚本时，保留 rootful 与 rootless 的数据目录权限分支；rootless 无法修改宿主目录属主。
 - 升 `pyproject.toml` 版本后必须 `uv lock`（CI 的 `--locked` 会校验），版本进入 FastAPI `/docs` 与镜像 tag
 
 ## 对外契约
