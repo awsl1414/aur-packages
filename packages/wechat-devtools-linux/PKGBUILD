@@ -2,7 +2,7 @@
 
 pkgname=wechat-devtools-linux
 pkgver=2.02.2609250_2
-pkgrel=1
+pkgrel=2
 # 上游 tag 用 -2（连字符），pkgver 不允许，按 PKGBUILD 规范换下划线；
 # 下游 AUR 包用 epoch=2 抬高版本，本包是新包名，不需要
 pkgdesc="WeChat DevTools for Linux (miniprogram IDE)"
@@ -13,7 +13,7 @@ license=('LicenseRef-WeChat-DevTools' 'MIT')
 conflicts=('wechat-devtools' 'wechat-devtools-bin' 'wechat-devtools-git' 'wechat-devtools-appimage')
 # libxkbfile：编辑器区键盘布局；openssl-3 与 krb5：nodegit 的 DT_NEEDED（git 面板）；
 # libsecret：凭据存储；libxtst/libxss：模拟输入与屏保抑制
-depends=('gtk3' 'nss' 'libxkbfile' 'libsecret' 'alsa-lib' 'libxtst' 'libxss' 'openssl-3' 'krb5' 'jq')
+depends=('gtk3' 'nss' 'libxkbfile' 'libsecret' 'alsa-lib' 'libxtst' 'libxss' 'openssl-3' 'krb5' 'jq' 'util-linux')
 optdepends=('python: Docker 扩展的容器脚本'
             'libappindicator: 系统托盘图标'
             'xdg-utils: 打开外部链接')
@@ -25,7 +25,7 @@ options=('!strip' '!debug')
 source=("wechat-devtools.sh" "wechat-devtools-cli.sh" "wechat-devtools.desktop"
         "wechat-devtools.png" "LICENSE")
 source_x86_64=("https://github.com/msojocs/wechat-web-devtools-linux/releases/download/v2.02.2609250-2/WeChat_Dev_Tools_v2.02.2609250-2_x86_64_linux.tar.gz")
-b2sums=('82f153b16bf37298278a1ad1782772be07d5f67d5affed99d6fcef62ac28523306c80717bc2848daca0ab68559cd73d4bf517f1aee7e846a05e4ca72af3b1dcd'
+b2sums=('1b376459f02d0be2bc4638d431a2b1d2932c9bd8e019a509121760f963ca52bb3bc46b33cea652449bd411736af3464696b4bc0f8f0303ffd4f128c106d24748'
         'a5c1a7fee9a07ea533f16dffa9789598c1cb632ed5df9fb235ab02a33211d6edd032ce8b48c97ae3697f4b0378e8d6906c8cf9cdc7c2307b44fc47ab7d371d36'
         '57edcad90cad871ee139a16415c8b3cca0e4089f3b443d00ec206fff8371199d5c00fcfb24739ce6d13f9d8c61c35220054b4f5e78e8d35abe96e4d89d330c4a'
         '271ad67d8fc7d77f36b1f3e84ec34a1d8b650e2ecbd57fe15fc247f943b0cc2f9a8fd33b9cb3380b8f67a64bbc42dda2af2c8ded0c69721a52d968551724625d'
@@ -52,6 +52,8 @@ package() {
     chmod 4755 "${_dst}/electron/chrome-sandbox"
 
     install -Dm755 "wechat-devtools.sh" "${pkgdir}/usr/bin/wechat-devtools"
+    # CLI GUI handoff must use the same flags, cache lock, and sandbox policy.
+    ln -sfnT /usr/bin/wechat-devtools "${_dst}/bin/wechat-devtools"
     install -Dm755 "wechat-devtools-cli.sh" "${pkgdir}/usr/bin/wechat-devtools-cli"
     install -Dm644 "wechat-devtools.desktop" \
         "${pkgdir}/usr/share/applications/${pkgname}.desktop"

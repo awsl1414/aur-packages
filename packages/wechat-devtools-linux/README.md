@@ -22,6 +22,10 @@ wechat-devtools-cli --help     # 命令行（预览、上传、自动化）
 CLI 与 GUI 共用同一份数据目录（`~/.config/wechat-devtools`）：先在 GUI 里登录，
 CLI 才能操作项目；`wechat-devtools-cli open --project <path>` 会唤起已运行的 GUI。
 
+GUI 启动参数可写在 `${XDG_CONFIG_HOME:-$HOME/.config}/wechat-devtools-linux-flags.conf`。
+每行一个字面参数，不加 shell 引号；空白行和以 `#` 开头的注释行（允许缩进）会被忽略。
+这些参数先于调用时传入的参数，仅作用于 GUI，CLI 不读取该文件。
+
 ## 数据目录
 
 | 路径 | 用途 |
@@ -29,7 +33,7 @@ CLI 才能操作项目；`wechat-devtools-cli open --project <path>` 会唤起�
 | `~/.config/wechat-devtools/app` | 项目缓存、编译产物 |
 | `~/.config/wechat-devtools/user` | 登录态与 IDE 配置 |
 
-上游在 `.build_time` 变化时自动清空缓存目录，升级后首次启动会重新编译，属正常现象。
+GUI 启动器在确认 `.build_time` 变化并准备好新标记后清理编译缓存，升级后可能需要重新编译。
 
 ## 说明
 
