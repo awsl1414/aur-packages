@@ -9,8 +9,8 @@
 
 | 项目 | 说明 |
 | ---- | ---- |
-| [`projects/aur-metadata`](projects/aur-metadata/) | 包元数据服务：定时追踪上游版本、计算文件 hash（b2/sha256/sha512），经 HTTP API 供更新工具查询 |
-| [`projects/aur-auto-update`](projects/aur-auto-update/) | AUR 包自动更新工具：消费 aur-metadata 的 API，自动更新 `packages/` 下 PKGBUILD 的版本号与校验和 |
+| [`projects/aur-metadata`](projects/aur-metadata/) | 包元数据服务：定时追踪上游版本与下载链接，经 HTTP API 供更新工具查询 |
+| [`projects/aur-auto-update`](projects/aur-auto-update/) | AUR 包自动更新工具：消费 aur-metadata 的 API，下载安装包本地计算校验和并更新 `packages/` 下 PKGBUILD；metadata 不可用时 GitHub 来源包回退到本地 release 解析 |
 | `packages/` | AUR PKGBUILD 与本地源文件（由 CI 在版本更新后自动发布到 AUR） |
 
 ## 快速开始
@@ -19,7 +19,10 @@
 git clone https://github.com/awsl1414/aur-packages.git
 cd aur-packages
 
-# 安装系统依赖（aur-auto-update 的回退下载器）
+# 启用仓库自带的 git hooks（Conventional Commits 校验）
+git config core.hooksPath .githooks
+
+# 安装系统依赖（aur-auto-update 的下载器）
 sudo pacman -S aria2   # 或 sudo apt install aria2
 
 # 同步依赖（uv workspace，单 uv.lock 管理全部成员）
@@ -42,10 +45,12 @@ uv run --package aur-metadata aur-metadata
 | [`projects/aur-metadata/docs/api.md`](projects/aur-metadata/docs/api.md) | HTTP API 契约（路由、响应、业务码） |
 | [`docs/adding-a-package.md`](docs/adding-a-package.md) | 添加新软件包的完整流程 |
 | [`docs/packaging-guide.md`](docs/packaging-guide.md) | PKGBUILD 打包规范 |
+| [`docs/electron-packaging.md`](docs/electron-packaging.md) | Electron 包：系统运行时 vs 捆绑、sandbox、产物剪裁 |
 | [`docs/troubleshooting.md`](docs/troubleshooting.md) | 各包已知运行时问题与处理 |
+| [`openspec/`](openspec/) | 行为规格与变更提案（spec-driven，归档后合入 `openspec/specs/`） |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 贡献流程（分支、commit 规范） |
 
-开发命令速查与 agent 工作规范见 [AGENTS.md](AGENTS.md)。
+开发命令速查与 agent 工作规范见 [AGENTS.md](AGENTS.md)（由 `.rulesync/rules/` 生成，勿直接编辑）。
 
 ## 贡献
 

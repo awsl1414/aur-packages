@@ -1,7 +1,7 @@
 pkgbase = linuxqq-nt
 	pkgdesc = New Linux QQ based on Electron
 	pkgver = 3.2.35_54395
-	pkgrel = 1
+	pkgrel = 3
 	epoch = 6
 	url = https://im.qq.com/linuxqq
 	install = linuxqq-nt.install

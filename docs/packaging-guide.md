@@ -111,12 +111,8 @@ AppImage 包几乎捆绑所有依赖，`depends` 只需列出**未捆绑的系�
 depends=('fontconfig' 'freetype2' 'hicolor-icon-theme')
 ```
 
-Electron 包依赖声明应覆盖主二进制链接的系统库：
-
-```bash
-# Electron 主二进制链接的系统库
-depends=('nss' 'alsa-lib' 'gtk3' 'at-spi2-core' 'libsecret' 'libxkbfile' 'zeromq')
-```
+Electron 包的系统库声明另见 [electron-packaging.md](electron-packaging.md)「依赖声明」，
+本文档只保留通用的分析步骤。
 
 ### 运行时加载依赖 [推荐实践]
 
@@ -368,60 +364,33 @@ conflicts=('trae' 'trae-bin')
 
 ## Electron 直装（tarball）
 
-解压 tarball 后直接复制到 `/opt/`。
+Electron 应用使用系统 Electron 还是捆绑上游运行时、`chrome-sandbox` 的 SUID 处理、
+跨平台产物剪裁、依赖声明与桌面集成，全部以
+[electron-packaging.md](electron-packaging.md) 为唯一来源，本文档不重复。
+
+---
+
+## 预编译包通用规则
+
+tarball / deb / AppImage / Electron 分发都以 `cp -a` 或 `bsdtar` 落地，以下三条对所有形态都适用。
 
 ### source 文件排除 [项目约定]
 
-makepkg 将 `source=()` 中的本地文件和下载的源码包以符号链接形式放入 `${srcdir}/`，与 tarball 解压内容混合。推荐按文件名模式显式排除：
+makepkg 将 `source=()` 中的本地文件和下载的源码包以符号链接形式放入 `${srcdir}/`，与解包内容混合。
+按文件名模式显式排除，避免包内出现指向 `$HOME/.cache/` 的悬空链接：
 
 ```bash
 for f in "${srcdir}"/*; do
     case "${f##*/}" in
-        launcher.sh|app.desktop|*.tar.*) continue ;;
+        "${_pkgname}.sh"|"${_pkgname}.desktop"|*.tar.*|*.deb|*.AppImage) continue ;;
     esac
-    cp -a "$f" "${pkgdir}/opt/${pkgname}/"
+    cp -a "$f" "${pkgdir}/opt/${_installdir}/"
 done
 ```
 
-`*.tar.*` 排除源码包符号链接，避免包内出现指向 `$HOME/.cache/` 的悬空符号链接。
-
-### SUID sandbox [项目约定]
-
-部分 Electron/Chromium 发行版需要为 `chrome-sandbox` 设置 SUID 位：
-
-```bash
-chmod 4755 "${pkgdir}/opt/${pkgname}/chrome-sandbox"
-```
-
-即使 `cp -a` 保留了原始权限，仍显式设置作为防御性措施。现代 Chromium/Electron 可能使用 user namespace sandbox 替代 SUID。
-
-**模式选择**：
-
-- **无条件 chmod**（推荐用于稳定发布）：文件缺失时 makepkg 立即报错，便于排查上游变更：
-
-```bash
-chmod 4755 "${pkgdir}/opt/${pkgname}/chrome-sandbox"
-```
-
-- **防御性检查**（用于 nightly/twilight 等上游结构可能变化的场景）：文件不存在时输出警告而非静默跳过，避免运行时功能降级：
-
-```bash
-if [[ -f "${pkgdir}/opt/${pkgname}/chrome-sandbox" ]]; then
-    chmod 4755 "${pkgdir}/opt/${pkgname}/chrome-sandbox"
-else
-    warning "SUID binary 'chrome-sandbox' not found; skipping"
-fi
-```
-
-避免使用 `[[ -f ... ]] && chmod 4755 ...` 短路形式——文件缺失时完全静默，上游移除或重命名 SUID 二进制后用户无法诊断硬件加速降级的原因。
-
 ### 构建选项 [项目约定]
 
-Electron 预编译二进制包使用 `!strip` 避免破坏符号表：
-
-```bash
-options=('!strip' '!debug')
-```
+预编译二进制包使用 `options=('!strip' '!debug')`，避免破坏符号表。源码编译包不适用（见「源码编译」）。
 
 ### 启动脚本 [项目约定]
 
@@ -436,52 +405,15 @@ fi
 exec /opt/${pkgname}/${binary} "${USER_FLAGS[@]}" "$@"
 ```
 
-注意：参数展开中使用 `$HOME` 而非 `~`，因为 `~` 在引号内不会被展开。
+参数展开中用 `$HOME` 而非 `~`（`~` 在引号内不展开）。
 
-**路径耦合风险**：启动脚本中的二进制路径（如 `/opt/${pkgname}/${binary}`）与 PKGBUILD 的 `_installdir` 存在隐式耦合。如果 PKGBUILD 修改了安装路径但未同步更新 launcher 脚本，构建不会报错但运行时静默失败（`No such file or directory`）。
-
-建议在 PKGBUILD 中添加注释标注耦合关系：
+**路径耦合风险**：启动脚本里的二进制路径与 PKGBUILD 的 `_installdir` 隐式耦合——改了安装路径却没同步
+脚本，构建不报错、运行时 `No such file or directory`。在 PKGBUILD 中标注：
 
 ```bash
 # NOTE: launcher.sh hardcodes /opt/${pkgname}/${binary}
 # If _installdir changes, the launcher script must also be updated.
 install -Dm755 "${srcdir}/launcher.sh" "${pkgdir}/usr/bin/${pkgname}"
-```
-
-### 完整示例
-
-```bash
-package() {
-    install -d "${pkgdir}/opt/${pkgname}"
-
-    for f in "${srcdir}"/*; do
-        case "${f##*/}" in
-            launcher.sh|app.desktop|*.tar.*) continue ;;
-        esac
-        cp -a "$f" "${pkgdir}/opt/${pkgname}/"
-    done
-
-    chmod 4755 "${pkgdir}/opt/${pkgname}/chrome-sandbox"
-
-    install -Dm755 "${srcdir}/launcher.sh" "${pkgdir}/usr/bin/${pkgname}"
-    install -Dm644 "${srcdir}/app.desktop" "${pkgdir}/usr/share/applications/${pkgname}.desktop"
-    install -Dm644 "${pkgdir}/opt/${pkgname}/resources/app/resources/linux/code.png" \
-        "${pkgdir}/usr/share/icons/hicolor/512x512/apps/${pkgname}.png"
-
-    # 许可证
-    install -Dm644 "${pkgdir}/opt/${pkgname}/resources/app/LICENSE.txt" \
-        "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
-
-    # Shell 补全
-    install -Dm644 "${pkgdir}/opt/${pkgname}/resources/completions/bash/${pkgname}" \
-        "${pkgdir}/usr/share/bash-completion/completions/${pkgname}"
-    install -Dm644 "${pkgdir}/opt/${pkgname}/resources/completions/zsh/_${pkgname}" \
-        "${pkgdir}/usr/share/zsh/site-functions/_${pkgname}"
-
-    # 清理冗余文件
-    rm -fv "${pkgdir}/opt/${pkgname}/resources/app/"*.dylib  # macOS 残留
-    rm -rf "${pkgdir}/opt/${pkgname}/node_modules"           # 仅含类型定义
-}
 ```
 
 ---

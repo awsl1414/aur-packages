@@ -1,0 +1,49 @@
+schema: spec-driven
+
+context: |
+  Language: zh-CN
+  All artifacts must be written in zh-CN.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  仓库：aur-packages，uv workspace monorepo（根 pyproject 为虚拟根，不构建不安装）。
+  Python 应用在 projects/ 下：aur-auto-update（更新 PKGBUILD）、aur-metadata（FastAPI 元数据服务）。
+  AUR 包资产在 packages/。
+
+  规格写作约束（agent 无法从代码推出）：
+  - 描述「对外可观察的行为契约」，不写类/函数名、库选型、实施步骤；实现细节进 design.md
+  - 涉及 PKGBUILD 的行为必须落到可验证的字段/文件事实（如具体 sums 字段名、pkgrel 递增）
+  - 涉及运行配置时，以「配置文件所在目录为基准解析相对路径」为不变量
+  - 涉及 CI 的行为，区分「定时更新工作流自动推送」与「手动 workflow_dispatch 全量推送」两种触发路径
+
+  兼容性策略：对外（HTTP API 路径/响应字段/业务码、配置文件项与默认值、CLI 参数与退出码、
+  已发布镜像 tag、AUR 包名）不做破坏性变更，必须破坏时在提案标记 **BREAKING** 并写迁移方式；
+  对内（本仓库两个应用之间、模块内部调用）不保留兼容代码，同仓同步升级、直接改调用方。
+
+  apply 阶段约束：
+  - 只允许 uv 管理运行环境，禁止显式 python 命令
+  - 修改 packages/ 下本地源文件后必须同步更新 PKGBUILD 校验和
+  - 代码改动后跑 ruff / ty / pytest（成员目录内）并在 tasks 中留下验证结果
+
+# Per-artifact rules (optional)
+rules:
+  proposal:
+    - Impact 段需明确是否触及 packages/*/PKGBUILD 与 config.yaml 的对外契约
+    - 若默认值发生变化，必须在 What Changes 中标记 **BREAKING** 并写迁移方式
+    - 对外契约变更必须给出迁移路径；纯内部重构明确写「无对外影响」
+  specs:
+    - 每个 Requirement 只描述一种行为，示例与边界条件进 Scenario
+    - Scenario 必须包含 WHEN 与 THEN；可测试优先于措辞完整
+  tasks:
+    - 任务按「配置层 → 读写层 → 流程 → 测试 → 验证」顺序排列
+    - 已实施的历史变更按勾选状态如实记录，不伪造未执行步骤
+
+# Per-operation guidance (optional)
+operations:
+  apply:
+    guidance:
+      - 先运行 uv run pytest 确认基线，再逐条实施 tasks
+      - 触及 packages/ 的任务需在完成后说明校验和同步情况
+  archive:
+    guidance:
+      - 归档前运行 openspec validate --all --strict
+      - 若 spec 描述的行为与代码不一致，先改 spec 再归档，不要归档过期契约

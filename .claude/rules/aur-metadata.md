@@ -1,0 +1,53 @@
+---
+paths:
+  - projects/aur-metadata/**
+---
+# aur-metadata 成员约定
+
+服务定位：为 aur-auto-update 提供应用版本与下载链接。FastAPI + Tortoise ORM（SQLite）+ APScheduler，
+包配置以 SQLite `packages` 表为运行时唯一来源，每包独立 task 定时采集版本落库；**不计算文件 hash**
+（校验和由 aur-auto-update 下载后本地计算）。查询接口只读快照、不触发采集。
+
+## 目录结构
+
+```
+src/aur_metadata/
+├── cli.py          # create_app 工厂 + main()（--config/--packages/--host/--port + debug-extract/healthcheck）
+├── config.py       # TOML 配置加载（dataclass，构造函数注入，无模块级单例）
+├── db/             # Tortoise 初始化 + schema.sql（importlib.resources 加载）
+├── models/         # ORM 模型（字段须与 db/schema.sql 手工对齐）
+├── fetcher.py      # httpx 封装：重试/限流/GitHub token
+├── parsers/        # 解析器（BaseParser(app_config) 注入；registry 注册 parser_type）
+├── services/       # package_service / schedule_service / package_seeder / registry_loader
+├── api/            # FastAPI 路由（deps.py + v1/packages.py）
+└── constants/ utils/
+```
+
+## 关键约束
+
+- 运行配置经构造函数显式注入（`AppConfig`/`HttpConfig`/`QQConfig`），禁止模块级读配置、禁止 import 副作用
+- 配置路径解析优先级：`--config` 参数 > `APP_CONFIG` 环境变量 > 默认搜索（成员 `configs/config.toml` → 仓库根同路径）；
+  配置内相对路径（如 `sqlite_path`）以命中的配置文件所在目录为基准
+- `configs/packages.toml` 的 `[packages.parser_config]` 子表头按 TOML 语义绑定最近一个 `[[packages]]`，
+  中间插入新条目会静默挂错包
+- **schema 演进采用删库重建**：采集结果可由定时任务再生，升级 schema 时删数据文件重启即可；
+  改 `db/schema.sql` 时必须同步对齐 `models/` 的 ORM 字段
+- Docker 构建**上下文必须是仓库根**（Dockerfile 需 COPY 根 `uv.lock` 与各成员 pyproject）：
+  `docker build -f projects/aur-metadata/Dockerfile .`；成员目录内直接 `docker build .` 会失败
+- 数据目录挂载宿主 `./data`：rootful Docker 由入口脚本改属主后降权；rootless Docker/podman
+  无 `CAP_CHOWN`，需先 `chmod 0777 ./data`。修改入口脚本必须保留这条判断，否则退化为无限重启
+- 升 `pyproject.toml` 版本后必须 `uv lock`（CI 的 `--locked` 会校验），版本进入 FastAPI `/docs` 与镜像 tag
+
+## 对外契约
+
+`GET /api/v1/packages`、`GET /api/v1/packages/{name}`、`POST /api/v1/packages/reload`、`refresh`
+的路径、响应字段（`version`/`urls`/`download_urls`/`fetched_at`）、业务码与字段语义属于对外契约，
+契约文本在 `docs/api.md`。改这些位置属破坏性变更，须走 specs 并写迁移方式；
+仅改内部结构、日志、采集实现不属于契约变更。
+
+## 开发命令
+
+```bash
+uv run aur-metadata            # 本成员目录内启动服务
+uv run pytest                  # 本成员测试（须在成员目录内执行）
+```
