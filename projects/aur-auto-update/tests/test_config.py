@@ -211,6 +211,15 @@ settings:
                 hash_algorithm="md5",
             )
 
+    def test_algorithm_case_insensitive(self) -> None:
+        """规范声明算法标识不区分大小写，且归一化为小写后派生字段名"""
+        config = PackageConfig(
+            name="test",
+            pkgbuild="packages/test/PKGBUILD",
+            hash_algorithm="B2",
+        )
+        assert config.hash_algorithm == "b2"
+
 
 class TestGithubSourceConfig:
     """GitHub 回退配置：解析、规则 fail-fast 与旧配置兼容"""
