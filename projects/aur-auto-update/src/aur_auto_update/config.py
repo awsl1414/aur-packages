@@ -16,12 +16,16 @@ _VALID_ALGORITHMS: frozenset[str] = frozenset(a.value for a in HashAlgorithmEnum
 
 
 def _validate_hash_algorithm(value: str) -> str:
-    """校验 hash 算法配置值，非法抛 ValueError"""
-    if value not in _VALID_ALGORITHMS:
+    """校验并归一化 hash 算法配置值，非法抛 ValueError。
+
+    规范声明算法标识不区分大小写，归一化为小写后再用于派生 ``<algo>sums`` 字段。
+    """
+    normalized = value.lower()
+    if normalized not in _VALID_ALGORITHMS:
         raise ValueError(
             f"未知 hash 算法: {value!r}，支持的算法: {sorted(_VALID_ALGORITHMS)}"
         )
-    return value
+    return normalized
 
 
 class DownloadSettings(BaseModel):
