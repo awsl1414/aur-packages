@@ -362,6 +362,58 @@ conflicts=('trae' 'trae-bin')
 
 ---
 
+## 函数体不得硬编码版本相关路径 [必须遵守]
+
+自动更新会调整 `pkgver`、`pkgrel`、受管理的 `source` 和校验和，不会改写 `prepare()` 或
+`package()`。从 `${pkgver}` 或源文件名推导随版本变化的路径，避免拷到旧目录或构建失败。
+
+两类具体形式：
+
+```bash
+# ✗ 解包目录名含版本（上游 tarball 常见）
+cp -a "WeChat_Dev_Tools_v2.02.2609250-2_x86_64_linux/." "${_dst}/"
+
+# ✓ 从 pkgver 反推（pkgver 用下划线、上游 tag 用连字符）
+local _upstream="WeChat_Dev_Tools_v${pkgver//_/-}_x86_64_linux"
+cp -a "${_upstream}/." "${_dst}/"
+
+# ✗ source URL 里用变量模板
+source_x86_64=("https://cdn.example.com/${_upstream_ver}/app-${_upstream_ver}.deb")
+# ✓ 字面量 URL，交给 updater 维护
+source_x86_64=("https://cdn.example.com/4.0.0/app-4.0.0.deb")
+```
+
+当 `update_source_url: true` 时，交给 updater 改写的 URL 必须是字面量；`::` 左侧的别名仍可用变量。
+固定的解包路径（如 AppImage 的 `squashfs-root`）不需要拼版本。搜索版本字面量只用于初筛，
+可能漏掉用连字符或截短形式出现的版本；最终以 [升级回放](adding-a-package.md#验证) 为准。
+
+## 同一上游的多个 AUR 包 [项目约定]
+
+一个上游常被多人打包成多个包名（`-bin`、`-git`、`-appimage`、源码版）。新包应：
+
+1. **避开已有包名**；用 `paru -Si <name>` 查官方仓库和 AUR，区分名称不存在与查询失败。
+2. `conflicts` 声明不能共存的包或提供项，不表示自动替换。
+3. **不要继承别家的 `epoch`**。`epoch` 用于在同一包名内抬高版本，新包名从 0 开始；
+   照抄会让自己的版本号凭空多一大截，用户看不清真实版本
+
+## 上游资产与 pkgver 的形态差异 [项目约定]
+
+上游 tag / 文件名不总是能直接当 `pkgver`：
+
+| 上游形态 | pkgver 处理 |
+| --- | --- |
+| `v2.02.2609250-2`（末段是同日重打包序号） | `-` 换成 `_`：`2.02.2609250_2`，序号必须保留 |
+| `v1.2.3` | 直接去掉 `v` |
+| 日期型 `2026.11.29` | 原样 |
+
+`pkgver` 不允许连字符。metadata 的 `parser_config.version` 与 updater 的 `github.version`
+都支持 `template` 拼接捕获组，用 `'{0}_{1}'` 把连字符段转成下划线，两边规则须一致。
+
+**URL 不能套用 pkgver**：source 里的 tag 与文件名保持上游连字符形式。本仓库规定 source
+写完整字面 URL（含 shell 变量的 URL 会被 updater 跳过更新），所以两者本来就是分开写的。
+
+---
+
 ## Electron 直装（tarball）
 
 Electron 应用使用系统 Electron 还是捆绑上游运行时、`chrome-sandbox` 的 SUID 处理、

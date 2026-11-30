@@ -78,11 +78,32 @@ APPDIR="/usr/lib/@appname@"
 exec /usr/bin/electron@electronversion@ "${APPDIR}/app.asar" "$@"
 ```
 
+### 使用共享运行时后的资源与启动参数 [项目约定]
+
+`exec electron "${APPDIR}/app.asar"` 只对「资源都在 asar 里」的应用够用。下面两种形态
+需要额外处理，二者都不成立时才按上面的最简启动器：
+
+| 上游形态 | 现象 | 处理 |
+| --- | --- | --- |
+| 运行时读 `process.resourcesPath` 找模板/插件/预编译产物 | 系统 Electron 下它指 `/usr/lib/electronN/resources`，功能静默缺失 | `--require` 补丁覆盖 `resourcesPath` |
+| 应用按 `app.isPackaged` 切分支（配置目录、CLI 注册路径） | 走开发分支（如 userData 变成 `<app>-dev`） | 优先用 `ELECTRON_FORCE_IS_PACKAGED=true` |
+
+不要假设所有提供者的启动器都会设置打包态。需要该变量时，由应用启动器显式设置，
+并在 GUI 主进程中验证 `app.isPackaged`。不要用 Node 模式探测 Electron 的 `app` 对象。
+
+应用如果自行解析 argv，确认 Electron 是否留下 `--require`、补丁路径和应用入口。
+只移除启动器插入的那一组参数，保留其后的原始用户参数。还应检查 CLI 拉起 GUI 或服务时
+是否经过应用启动器，而不是直接执行缺少应用入口的共享 Electron。
+
+实现示例见 `packages/orca-ide/orca-shim.js` 和 `packages/orca-ide/orca-ide.sh`。
+Orca 的外部提供者是包级例外，不改变本指南的默认判定。
+
 ### 上游要求 ELECTRON_RUN_AS_NODE 时 [推荐实践]
 
 应用若把 Electron 同时当 Node 用（自带 `bin/node` shim、CLI 子命令），**不要**为此放弃系统 Electron；
 按官方 `code` 包的 `code.sh` 写法分成两路：环境变量 `ELECTRON_RUN_AS_NODE=1` 时直接
-`exec electron"$@"`，否则走 GUI 入口。本仓库 `wechat-devtools-bin` 的 `bin/node` 就是这类 shim：
+`exec electron "$@"`，否则走 GUI 入口。`wechat-devtools-linux` 走捆绑方案，CLI 保留上游
+`bin/node` 注入的参数与环境；以下仅是共享运行时的分流示意：
 
 ```bash
 [[ "${ELECTRON_RUN_AS_NODE:-}" == "1" ]] && exec /usr/bin/electron@electronversion@ "$@"
@@ -168,9 +189,7 @@ depends=('gtk3' 'nss' 'alsa-lib' 'at-spi2-core' 'cups' 'libdrm' 'mesa' 'libxkbco
 ## 七、桌面集成 [推荐实践]
 
 图标目录、`Icon=` 写法、许可证字段属于通用规则，见 [packaging-guide.md](packaging-guide.md)「图标安装」与「license」。
-Electron 包额外需要注意两点：
-
-- `.desktop` 的 `Exec=` 必须指向本仓库安装的启动器（`/usr/bin/<pkgname>`），不能残留上游 `/opt/...` 绝对路径
+- `.desktop` 的 `Exec=` 必须指向包在 `/usr/bin/` 安装的实际启动器；命令名不必等于包名。
 - `StartupWMClass` 与上游窗口类一致（`xprop WM_CLASS` 实测），否则任务栏图标分组失效
 - 许可证：Electron 分发额外带 `LICENSE.electron.txt` 与 `LICENSES.chromium.html`，按上游实际文件安装
 
@@ -179,21 +198,25 @@ Electron 包额外需要注意两点：
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
 | 启动即退出、无报错 | 换了系统 Electron 但上游用 `process.resourcesPath` 找资源 | 改回捆绑方案，或补 `--require` 路径补丁 |
+| `Unknown command: /path/app.asar` | Electron 不剔除 `--require` 与入口参数，应用 CLI 解析到它们 | shim 里从 `argv` splice 掉这两项 |
+| `Unknown flag --require` | 同上，`--require <shim>` 留在 argv 里 | 同上 |
+| userData 变成 `<app>-dev`、CLI 注册到 `~/.local/bin/<app>-dev` | `app.isPackaged` 为 false | 确认启动包装导出 `ELECTRON_FORCE_IS_PACKAGED=true`，或 shim 里覆盖 |
 | `NODE_MODULE_VERSION` 不匹配 | 原生模块非 N-API，绑定旧 ABI | 不得替换 Electron，捆绑上游运行时 |
 | 任务栏图标重复 | `StartupWMClass` 与窗口类不符 | `xprop WM_CLASS` 实测后修正 |
 | 沙箱报错 `SUID sandbox helper binary` | `chrome-sandbox` 缺 SUID，或 `/opt` 挂载 `nosuid` | 恢复 4755；`/opt` 为独立分区时提示用户 |
 | 首次启动白屏 | 上游自更新把资源替换成不兼容版本 | 检查 `electron-updater` 与 `app-update.yml` |
+| 窗口存在但 `xdotool search --name` 查不到 | 窗口标题是本地化文本（如 `项目列表`） | 用 `xprop -root _NET_CLIENT_LIST` 枚举，不要按标题查 |
 
 ## 九、自动判定
 
 `--inspect-electron` 子命令实现第一节的判定，输入为 PKGBUILD 路径：
 
 ```bash
-uv run --package aur-auto-update aur-auto-update --inspect-electron packages/orca-ide/PKGBUILD
+uv run --package aur-auto-update aur-auto-update --inspect-electron packages/wechat-devtools-linux/PKGBUILD
 ```
 
 输出上游 Electron 版本、系统是否提供同主版本包、原生模块的 ABI 类型分布，并给出结论
 （`system` / `bundle`）。「依据」段是得出该结论的原因；「注意」段不改变结论，只列落地时要处理的事
 （如 `ELECTRON_RUN_AS_NODE` 需要双入口启动器）。判定依赖本机已有解包产物（`src/` 或 `pkg/`）；未解包时先执行
-`makepkg --nobuild`（会下载并解包到 `src/`）或手动解包。不要加 `--noextract`——它会跳过解包，
-`src/` 里不会出现产物。
+`makepkg --nobuild` 或手动解包。若 deb 只展开到 `data.tar.*`，还要把内层数据归档解包到
+`src/` 下的空目录。清理或隔离旧的解包产物，以免误判上一个版本。
