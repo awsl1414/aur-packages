@@ -166,3 +166,13 @@ packages:
       assets:
         x86_64: "*_amd64.deb"
         aarch64: "*_arm64.deb"
+
+  # tag 末段的 -N 是同一天的重打包序号，转成 pkgver 的下划线形式
+  wechat-devtools-linux:
+    name: wechat-devtools-linux
+    pkgbuild: "packages/wechat-devtools-linux/PKGBUILD"
+    update_source_url: true
+    enable: true
+    arch:
+      - x86_64
+    # 仅使用 metadata：GitHub 回退的后缀匹配无法排除同架构的辅助归档。
