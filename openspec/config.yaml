@@ -15,6 +15,10 @@ context: |
   - 涉及运行配置时，以「配置文件所在目录为基准解析相对路径」为不变量
   - 涉及 CI 的行为，区分「定时更新工作流自动推送」与「手动 workflow_dispatch 全量推送」两种触发路径
 
+  兼容性策略：对外（HTTP API 路径/响应字段/业务码、配置文件项与默认值、CLI 参数与退出码、
+  已发布镜像 tag、AUR 包名）不做破坏性变更，必须破坏时在提案标记 **BREAKING** 并写迁移方式；
+  对内（本仓库两个应用之间、模块内部调用）不保留兼容代码，同仓同步升级、直接改调用方。
+
   apply 阶段约束：
   - 只允许 uv 管理运行环境，禁止显式 python 命令
   - 修改 packages/ 下本地源文件后必须同步更新 PKGBUILD 校验和
@@ -25,6 +29,7 @@ rules:
   proposal:
     - Impact 段需明确是否触及 packages/*/PKGBUILD 与 config.yaml 的对外契约
     - 若默认值发生变化，必须在 What Changes 中标记 **BREAKING** 并写迁移方式
+    - 对外契约变更必须给出迁移路径；纯内部重构明确写「无对外影响」
   specs:
     - 每个 Requirement 只描述一种行为，示例与边界条件进 Scenario
     - Scenario 必须包含 WHEN 与 THEN；可测试优先于措辞完整

@@ -49,6 +49,12 @@ htmlcov/
 # rulesync / graphify 备份文件（安装钩子时生成，可随时重建）
 *.graphify-bak
 
+# rulesync sources 安装缓存：由 `rulesync install` 按 rulesync.lock 重建
+.rulesync/skills/.curated/
+.rulesync/rules/.curated/
+.rulesync/commands/.curated/
+.rulesync/subagents/.curated/
+
 # macOS
 .DS_Store
 
@@ -59,4 +65,6 @@ htmlcov/
 !/graphify-out/graph.json
 !/graphify-out/GRAPH_REPORT.md
 .zcode/
-.mcp.json
+# 仅忽略仓库根的本机 MCP 配置；不带前导 / 会连带忽略外部 skill 里
+# 名为 .mcp.json 的 fixture，使 CI 的 rulesync --check 判定缺文件
+/.mcp.json

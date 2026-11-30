@@ -1,10 +1,30 @@
 {
   "$schema": "https://github.com/dyoshikawa/rulesync/releases/latest/download/config-schema.json",
   "targets": {
-    "claudecode": ["rules"],
+    "claudecode": ["rules", "skills"],
     "agentsmd": ["rules"]
   },
   "outputRoots": ["."],
   "delete": true,
-  "preserveUnmanagedRuleContent": true
+  "preserveUnmanagedRuleContent": true,
+  "sources": [
+    {
+      "source": "https://github.com/blader/humanizer.git",
+      "transport": "git",
+      "path": ".",
+      "skills": ["humanizer"]
+    },
+    {
+      "source": "https://github.com/mblode/agent-skills.git",
+      "transport": "git",
+      "path": "skills",
+      "skills": ["agents-md"]
+    },
+    {
+      "source": "https://github.com/PostHog/posthog.git",
+      "transport": "git",
+      "path": ".agents/skills",
+      "skills": ["writing-code-comments"]
+    }
+  ]
 }
