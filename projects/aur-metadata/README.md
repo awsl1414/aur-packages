@@ -49,16 +49,17 @@ uv run aur-metadata healthcheck                           # 探测自身端口�
 
 ### 使用已发布镜像
 
-推送到 `dev` 时自动构建并推送多架构镜像（linux/amd64、linux/arm64）。打哪些
-tag 取决于 `pyproject.toml` 的版本号是否已发布过：
+相关改动推送到 `dev`，或使用默认 `dev` 模式手动触发时，只向 Docker Hub 与 GHCR 发布 `dev` 和 `dev-<短哈希>`。两类镜像均支持 `linux/amd64` 和 `linux/arm64`。
 
-| 情况 | tag |
-| ---- | --- |
-| 版本号是新的（首次出现） | `v<版本号>` 与 `latest` |
-| 版本号已存在（改代码未升版本） | `dev` 与 `dev-<短哈希>`，不覆盖 `latest` |
+正式发版需同步本成员 `pyproject.toml` 的版本及根 `uv.lock`，并从 `main` 或匹配版本的 `release/aur-metadata-v<版本号>` 分支显式选择 `release`：
 
-所以发版流程是：改完代码 → 升 `pyproject.toml` 版本 → 推 `dev` → 拿到
-`v<版本号>` 镜像。未升版本的提交只产出 `dev` 标签，便于验证而不影响用户。
+```bash
+gh workflow run publish-metadata-image.yml --ref main -f mode=release
+```
+
+默认分支和所选发版分支都须先包含新版工作流；旧 ref 仍会执行旧发布逻辑，不再用其正式发版。两种架构均通过容器冒烟后，工作流才创建缺失的 `v<版本号>` 标签。两侧正式标签摘要一致才推进 `latest`；任一侧已有更高版本时，两侧 `latest` 都不改动。
+
+部分发布失败时，在 Actions 重跑原运行以使用同一源码提交（或原分支仍指向同一提交时重新触发）。已有版本使用原镜像摘要补发，不重建、不覆写；两侧正式标签摘要冲突时停止。Actions 摘要会列出源码提交、镜像索引摘要和各仓库的核验状态。
 
 ```bash
 docker pull awsl1414/aur-metadata:latest          # 最新发布版
