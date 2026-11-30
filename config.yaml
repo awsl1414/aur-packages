@@ -133,7 +133,8 @@ packages:
     name: orca-ide
     pkgbuild: "packages/orca-ide/PKGBUILD"
     update_source_url: true
-    enable: true
+    # 定时发布不构建软件包，无法核对新 deb 的 Electron ABI。
+    enable: false
     arch:
       - x86_64
       - aarch64

@@ -2,60 +2,97 @@
 
 pkgname=orca-ide
 pkgver=1.4.283
-pkgrel=2
+pkgrel=3
+_electronversion=45
 pkgdesc="Next-gen IDE for parallel agentic development"
 arch=('x86_64' 'aarch64')
 url="https://github.com/stablyai/orca"
 license=('MIT')
 # 同一上游的 AUR 包（deb / rpm / AppImage / 源码构建），全部互斥
 conflicts=('orca-ide-bin' 'onorca-bin' 'stably-orca' 'stably-orca-bin' 'stably-orca-git')
-# 上游 deb 的 Depends/Recommends 映射；headless 模式（orca serve）依赖 python 与虚拟显示栈
-# github-cli：PR 面板与 per-project 账号绑定会 exec `gh`（app.asar 内 gh-exec-file chunk）
-depends=('alsa-lib' 'at-spi2-core' 'github-cli' 'gtk3' 'libnotify' 'libsecret' 'libxss' 'libxtst'
-         'mesa' 'nss' 'python' 'python-gobject' 'util-linux-libs' 'xdg-utils'
-         'xclip' 'xdotool' 'xorg-server-xvfb')
-optdepends=('libappindicator-gtk3: system tray indicator support')
+depends=("electron${_electronversion}" 'alsa-lib' 'at-spi2-core' 'github-cli' 'gtk3' 'libnotify' 'libsecret'
+         'libxss' 'libxtst' 'mesa' 'nss' 'python' 'python-gobject' 'util-linux-libs'
+         'xdg-utils' 'xclip' 'xdotool' 'xorg-server-xvfb')
+# github-cli 供 PR 面板 exec `gh`；python 与 xvfb 供 headless 的 `orca serve`；
+# python-gobject 供 computer-use 的 runtime.py 走 AT-SPI
+optdepends=('python-ipykernel: 笔记本面板的 Python 内核'
+            'vulkan-icd-loader: 语音识别的 Vulkan 后端')
 options=('!strip' '!debug')
 
 # source 写完整字面 URL：updater 遇到含 shell 变量的 URL 会跳过更新
 # （pkgbuild_editor._update_source_field），用 ${pkgver} 模板会让
 # update_source_url 静默失效。上游文件名已含版本号，SRCDEST 不会命中
 # 旧缓存，故不需要 :: 别名。
-# LICENSE 走 main 而非 v${pkgver}：deb 不含上游 MIT 全文，旧 tag 删除会断构建
-source=("LICENSE::https://raw.githubusercontent.com/stablyai/orca/main/LICENSE")
+# 上游 deb 未提供应用的 MIT 许可全文，随配方保留一份副本。
+install=orca-ide.install
+source=("orca-ide.sh" "orca-shim.js" "orca-ide.desktop" "LICENSE-MIT")
 source_x86_64=("https://github.com/stablyai/orca/releases/download/v1.4.283/orca-ide_1.4.283_amd64.deb")
 source_aarch64=("https://github.com/stablyai/orca/releases/download/v1.4.283/orca-ide_1.4.283_arm64.deb")
-b2sums=('fdce4a5f4313d37ca3f4a68dc9c31a242cd7f0fb7eae5a9764b9ca79b9316d328d2374154443338f9addc9134490c95fd1973c79c307d5f228f0f37dd6e3fa45')
+b2sums=('61f6999e82a1525151a9e1ca1f0986f0daa6df894dbd6370e29d4cfd7c5d882f0668859cfc6aac4bfaf3da1c6b7f0233ac56e2e0cedeba5de3cedb72705b57dd'
+        '024d88ca39c99b4e43f0d0d0b6b2df70cd28eb6a3b0db1cfbcd61a4ee4328dc2ce10dec3011cef6af7f3320b4c23e31bca4868b02e6af5d6f51d42260ca2cbff'
+        '330b957088591f555ee8256f1689bec1b406a516bf6dbaaf30e1485525ce2c2216bf9796a1990cbe2c2036d002afb695914f94d44e257f9f19fd53d8b2c4be15'
+        'fdce4a5f4313d37ca3f4a68dc9c31a242cd7f0fb7eae5a9764b9ca79b9316d328d2374154443338f9addc9134490c95fd1973c79c307d5f228f0f37dd6e3fa45')
 b2sums_x86_64=('ba8126a27b4fb0785dcdaeea7b4b6d935216ba77a370718494408edb9ea974372bb24eb8a5a08f6507877edbd0dd8e205dbabd91bbfbc23ec742ded5b3ff7d71')
 b2sums_aarch64=('a01d4d02ad8173b6f269856ee4ba69c4ec4a200e09c2c20e167d4cabdfb1b36b7b496186f94495c4d6f1b5959776a18c3715a3852687ce5b3013acfa9972df5e')
 
 package() {
     bsdtar --no-same-owner -xf data.tar.* -C "${pkgdir}/"
 
-    # orcad-template/targets 与 resources/ripgrep 里是 9 个平台的 node-pty/watcher
-    # 原生模块与 rg 二进制，运行时只按 host target 取用（orcad-local-serve-selection-entry），
-    # 其余目录纯占体积。x86_64 额外保留 glibc217：glibc 2.17–2.27 主机的降级 target（上游无 arm64 版）。
-    local _tpl="${pkgdir}/opt/Orca/resources/orcad-template" _keep _rgarch _t
-    case "${CARCH}" in
-        x86_64)  _keep='linux-x64-glibc|linux-x64-glibc217' _rgarch='linux-x64' ;;
-        aarch64) _keep='linux-arm64-glibc'                  _rgarch='linux-arm64' ;;
-    esac
-    if [[ -n ${_keep} ]]; then
-        for _t in "${_tpl}"/targets/*/; do
-            [[ "${_t%/}" =~ /(${_keep})$ ]] || rm -rf "${_t}"
-        done
-        for _t in "${pkgdir}/opt/Orca/resources/ripgrep"/*/; do
-            [[ "${_t%/}" =~ /(${_rgarch}|licenses)$ ]] || rm -rf "${_t}"
-        done
+    # updater 不会改 Electron 依赖；替换运行时前必须重新核对上游 ABI。
+    local _upstream_electron
+    _upstream_electron=$(LC_ALL=C strings "${pkgdir}/opt/Orca/orca-ide" |
+        grep -oE 'Electron/[0-9]+\.[0-9]+\.[0-9]+' | sort -u) || return 1
+    if [[ ! ${_upstream_electron} =~ ^Electron/${_electronversion}\.[0-9]+\.[0-9]+$ ]]; then
+        printf 'Unexpected upstream Electron: %s; review the electron%s dependency.\n' \
+            "${_upstream_electron:-unknown}" "${_electronversion}" >&2
+        return 1
     fi
 
-    # 上游 postinst 为无 unprivileged user namespace 的主机设置 SUID
-    chmod 4755 "${pkgdir}/opt/Orca/chrome-sandbox"
+    # 只保留应用代码：Electron 运行时（可执行文件、*.pak、icudtl.dat、lib*.so、
+    # chrome-sandbox、locales）由 electron45 提供，留在包内会与系统 Electron 版本错配
+    local _src="${pkgdir}/opt/Orca" _dst="${pkgdir}/usr/lib/${pkgname}"
+    install -d "${_dst}" "${pkgdir}/usr/share/licenses/${pkgname}"
+    cp -a "${_src}/resources/." "${_dst}/"
 
-    install -d "${pkgdir}/usr/bin"
-    ln -s "/opt/Orca/resources/bin/orca-ide" "${pkgdir}/usr/bin/orca-ide"
+    # 这两份在 /opt/Orca 根而非 resources/ 内，删 /opt 前先搬走
+    install -Dm644 "${_src}/LICENSE.electron.txt" \
+        "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE.electron.txt"
+    install -Dm644 "${_src}/LICENSES.chromium.html" \
+        "${pkgdir}/usr/share/licenses/${pkgname}/LICENSES.chromium.html"
+    rm -rf "${pkgdir}/opt"
 
-    install -Dm644 "LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+    # orcad-template/targets 里是 9 个平台的 node-pty/watcher 原生模块，运行时只按
+    # host target 取用（orcad-local-serve-selection-entry），其余纯占体积。
+    # x86_64 额外保留 glibc217：glibc 2.17–2.27 主机的降级 target（上游无 arm64 版）。
+    local _tpl="${_dst}/orcad-template" _keep _rgarch _musl _t
+    case "${CARCH}" in
+        x86_64)  _keep='linux-x64-glibc|linux-x64-glibc217' _rgarch='linux-x64' _musl='musl_x64' ;;
+        aarch64) _keep='linux-arm64-glibc'                  _rgarch='linux-arm64' _musl='musl_arm64' ;;
+    esac
+    for _t in "${_tpl}"/targets/*/; do
+        [[ "${_t%/}" =~ /(${_keep})$ ]] || rm -rf "${_t}"
+    done
+    for _t in "${_dst}/ripgrep"/*/; do
+        [[ "${_t%/}" =~ /(${_rgarch}|licenses)$ ]] || rm -rf "${_t}"
+    done
+    # koffi 按解释器名判 libc（startsWith("ld-musl-") ? musl : glibc），Arch 只有 glibc
+    rm -rf "${_dst}"/node_modules/@koromix/*/"${_musl}"
+
+    # NOTE: orca-ide.sh hardcodes /usr/lib/orca-ide
+    install -Dm755 "orca-ide.sh" "${pkgdir}/usr/bin/${pkgname}"
+    install -Dm644 "orca-shim.js" "${_dst}/orca-shim.js"
+
+    # Orca exposes the bundled CLI path to its sessions. Keep the upstream handoff,
+    # but make its Node-mode runtime and subsequent app launches use this package.
+    local _cli_launcher="${_dst}/bin/orca-ide"
+    grep -qx 'ELECTRON=""' "${_cli_launcher}" || return 1
+    grep -qx 'for candidate in orca-ide orca Orca; do' "${_cli_launcher}" || return 1
+    sed -i '/^ELECTRON=""$/,/^done$/c\ELECTRON="/usr/bin/electron'"${_electronversion}"'"\nexport ORCA_APP_EXECUTABLE="${ORCA_APP_EXECUTABLE:-/usr/bin/orca-ide}"' "${_cli_launcher}"
+
+    # 上游 .desktop 的 Exec 直指 Electron 二进制，MimeType 还重复声明了协议
+    install -Dm644 "orca-ide.desktop" "${pkgdir}/usr/share/applications/${pkgname}.desktop"
+
+    install -Dm644 "LICENSE-MIT" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 
     rm -rf "${pkgdir}/usr/share/doc"
 }
