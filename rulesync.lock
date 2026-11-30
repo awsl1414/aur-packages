@@ -1,0 +1,47 @@
+{
+  "lockfileVersion": 1,
+  "sources": {
+    "blader/humanizer": {
+      "requestedRef": "main",
+      "resolvedRef": "a32f24407364c74c812b43c15926d638bee1e072",
+      "resolvedAt": "2026-11-30T10:23:04.155Z",
+      "skills": {
+        "humanizer": {
+          "integrity": "sha256-6d1e6a73e27ae5841567561d98ac80b30389c8d661dc7585da7d98483a70d32f"
+        }
+      },
+      "skillSelection": [
+        "humanizer"
+      ],
+      "skillsPath": "."
+    },
+    "mblode/agent-skills": {
+      "requestedRef": "main",
+      "resolvedRef": "d548dde71e28e06857f555d3d4bbb6c1d0322869",
+      "resolvedAt": "2026-11-30T10:23:10.124Z",
+      "skills": {
+        "agents-md": {
+          "integrity": "sha256-382ccd1db2cab448e6dffcd051989dcc2f875f16c65e69ed89365c2051d09d91"
+        }
+      },
+      "skillSelection": [
+        "agents-md"
+      ],
+      "skillsPath": "skills"
+    },
+    "posthog/posthog": {
+      "requestedRef": "master",
+      "resolvedRef": "c91aeeffc9faff3643692977092f3b575afbec31",
+      "resolvedAt": "2026-11-30T10:23:19.020Z",
+      "skills": {
+        "writing-code-comments": {
+          "integrity": "sha256-e38c6fd6cbcb01a56b143c099d4dedf20099b8e05cb61885cf9ec3b200186d0c"
+        }
+      },
+      "skillSelection": [
+        "writing-code-comments"
+      ],
+      "skillsPath": ".agents/skills"
+    }
+  }
+}

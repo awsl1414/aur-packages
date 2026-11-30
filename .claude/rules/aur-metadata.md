@@ -38,6 +38,13 @@ src/aur_metadata/
   无 `CAP_CHOWN`，需先 `chmod 0777 ./data`。修改入口脚本必须保留这条判断，否则退化为无限重启
 - 升 `pyproject.toml` 版本后必须 `uv lock`（CI 的 `--locked` 会校验），版本进入 FastAPI `/docs` 与镜像 tag
 
+## 对外契约
+
+`GET /api/v1/packages`、`GET /api/v1/packages/{name}`、`POST /api/v1/packages/reload`、`refresh`
+的路径、响应字段（`version`/`urls`/`download_urls`/`fetched_at`）、业务码与字段语义属于对外契约，
+契约文本在 `docs/api.md`。改这些位置属破坏性变更，须走 specs 并写迁移方式；
+仅改内部结构、日志、采集实现不属于契约变更。
+
 ## 开发命令
 
 ```bash

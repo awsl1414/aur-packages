@@ -55,6 +55,28 @@ uv run ty check projects/
 - **aria2c**：aur-auto-update 的下载器依赖 aria2c，运行前需系统已安装（`sudo pacman -S aria2`）
 - PKGBUILD 文件路径相对于仓库根目录
 
+## 兼容性：对外保守，对内零兼容
+
+先判断代码处在边界哪一侧，再决定能不能为旧写法留余地。
+
+**对外（破坏性变更要慎用）** 指任何本仓库之外的人或系统会依赖的东西：
+
+- `aur-metadata` 的 HTTP API：路径、响应字段、业务码、字段语义（契约见 `projects/aur-metadata/docs/api.md`）
+- `config.yaml` / `configs/*.toml` 的配置项名称、层级与默认值
+- `aur-auto-update` 的 CLI 子命令、参数名与退出码
+- 已发布镜像的 tag 约定、AUR 包名与 `provides`/`conflicts`
+
+这些位置**不轻易做破坏性变更**。确实必须破坏时：在 OpenSpec 提案的 What Changes 中标注 **BREAKING**，
+写清迁移方式与替代字段，并说明旧形式何时移除；能加可选字段、新版本路径兼容的，就不改旧字段语义。
+
+**对内（不允许保留兼容代码）** 指本仓库自己的两个 Python 应用之间、以及模块内部的调用：
+
+- 不写「兼容旧参数名」的分支、不保留只为老调用方存在的包装函数、不做字段名双向映射
+- 两个成员同仓同步发布，升级接口时直接改调用方，不留 shim
+- 发现仅因历史原因存在的兼容层，直接删除并在同一变更里改完所有调用点
+
+判断口诀：**跨进程/跨仓库/用户可见 = 对外；同一次提交能一起改掉的 = 对内。**
+
 ## 添加新软件包
 
 完整三步流程（PKGBUILD → `projects/aur-metadata/configs/packages.toml` 注册 → `config.yaml` 配置）以
@@ -78,6 +100,13 @@ uv run ty check projects/
 改 `.rulesync/rules/` 下对应文件后运行 `rulesync generate`，CI 用 `rulesync generate --check` 校验一致性。
 `CLAUDE.md` 末尾的 graphify 段由 `graphify claude install` 维护，位于生成围栏之外，可手工保留。
 协同工具（rulesync / OpenSpec / graphify）一律使用 latest 版本，不锁大版本；升级后重跑生成命令并提交产物。
+
+## 外部 skills
+
+`.claude/skills/` 下的 `humanizer`、`agents-md`、`writing-code-comments` 来自 `rulesync.jsonc` 的
+`sources`，由 `rulesync install` 安装到 `.rulesync/skills/.curated/`（不入库）后本次生成产出。
+版本由 `rulesync.lock`（提交入库）钉在具体 commit；改动 skill 内容只能改上游或改 `ref`，
+不要直接编辑生成的目录——下次 `install && generate` 会覆盖。本地同名 skill 优先级高于 .curated。
 
 ## 禁止使用弃用功能
 
