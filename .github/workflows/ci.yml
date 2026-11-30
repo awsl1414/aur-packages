@@ -46,3 +46,24 @@ jobs:
       - name: Test aur-metadata
         working-directory: projects/aur-metadata
         run: uv run pytest
+
+  agent-config:
+    name: Agent config (rulesync / openspec)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          # OpenSpec 要求 Node >= 22.20；rulesync 亦在 Node 上运行
+          node-version: '22.20'
+
+      # 生成文件已提交：规则源改了却忘记重新生成，会让 agent 读到旧指令。
+      # 工具跟随 latest（不锁大版本），本地升级后也据此产生一致的格式
+      - name: Check generated agent rules are up to date
+        run: |
+          npx --yes rulesync@latest generate --check
+
+      - name: Validate OpenSpec specs and changes
+        run: |
+          npx --yes @fission-ai/openspec@latest validate --all --strict

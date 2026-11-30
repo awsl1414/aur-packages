@@ -47,6 +47,23 @@ docs: update packaging guide
 
 完整三步流程（PKGBUILD → packages.toml 注册 → config.yaml 配置，含解析器选型与验证命令）见 [docs/adding-a-package.md](docs/adding-a-package.md)，PKGBUILD 编写规范见 [docs/packaging-guide.md](docs/packaging-guide.md)。
 
+## 规格驱动变更
+
+行为变更（对外可见的功能、契约、默认值）先写提案再实现：
+
+```bash
+openspec new change <kebab-case-名称>     # 生成 proposal / specs / design / tasks
+openspec validate --all --strict           # 提交前必须通过
+openspec archive <名称>                    # 完成后归档，delta 合入 openspec/specs/
+```
+
+纯文档、纯重构或纯配置且不改对外行为时，在变更的 `.openspec.yaml` 设 `skip_specs: true`。
+
+## 指令文件
+
+`AGENTS.md`、`CLAUDE.md`、`.claude/rules/*.md` 均由 `.rulesync/rules/*.md` 生成，不要直接编辑。
+改动规则源后执行 `rulesync generate`；CI 用 `rulesync generate --check` 校验一致性。
+
 ## 版本号
 
 三个 `pyproject.toml` 各管各的，不由一个总版本号驱动：
