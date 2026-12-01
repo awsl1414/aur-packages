@@ -63,6 +63,13 @@ def test_load_default_packages_file() -> None:
     assert set(rust.parser_config["url"]) == {"x86_64", "aarch64"}
     assert "_amd64.deb" in rust.parser_config["url"]["x86_64"]["expr"]
     assert "_arm64.deb" in rust.parser_config["url"]["aarch64"]["expr"]
+    # solomd 夹在 orca-ide 与 rustmusic 之间，子表绑定错误会串到相邻包
+    solomd = by_name["solomd"]
+    assert solomd.parser_type == "rule"
+    assert solomd.parser_config["version"]["regex"] == r"^v(\d+\.\d+\.\d+)$"
+    assert set(solomd.parser_config["url"]) == {"x86_64", "aarch64"}
+    assert "_amd64.deb" in solomd.parser_config["url"]["x86_64"]["expr"]
+    assert "_arm64.deb" in solomd.parser_config["url"]["aarch64"]["expr"]
 
 
 def test_load_rejects_missing_packages_key(tmp_path: Path) -> None:

@@ -42,6 +42,7 @@ DEFAULT_PACKAGE_NAMES: set[str] = {
     "zcode",
     "orca-ide",
     "rustmusic",
+    "solomd",
 }
 
 

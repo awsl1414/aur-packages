@@ -165,3 +165,21 @@ packages:
       assets:
         x86_64: "*_amd64.deb"
         aarch64: "*_arm64.deb"
+
+  solomd:
+    name: solomd
+    pkgbuild: "packages/solomd/PKGBUILD"
+    update_source_url: true
+    enable: true
+    arch:
+      - x86_64
+      - aarch64
+    github:
+      repo: zhitongblog/solomd
+      version:
+        - source: tag_name
+          regex: '^v(\d+\.\d+\.\d+)$'
+          group: 1
+      assets:
+        x86_64: "*_amd64.deb"
+        aarch64: "*_arm64.deb"

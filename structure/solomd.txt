@@ -1,0 +1,34 @@
+# SoloMD deb 包解包目录结构快照
+# 来源: SoloMD_5.4.8_amd64.deb (control: Package solo-md / Version 5.4.8)
+# 提取: bsdtar -xf <deb> data.tar.gz && bsdtar -xf data.tar.gz -C data
+# 架构: amd64 (x86_64)；arm64 变体结构完全一致（已逐行 diff），仅二进制架构不同
+# 全包 9 个文件
+data/
+└── usr/
+    ├── bin/
+    │   ├── SoloMD*
+    │   └── solomd-mcp*
+    ├── lib/
+    │   └── SoloMD/
+    │       ├── icons/
+    │       │   └── file_icon.ico
+    │       └── resources/
+    │           └── dicts/
+    │               ├── en_US.aff
+    │               └── en_US.dic
+    └── share/
+        ├── applications/
+        │   └── SoloMD.desktop
+        └── icons/
+            └── hicolor/
+                ├── 128x128/
+                │   └── apps/
+                │       └── SoloMD.png
+                ├── 256x256@2/
+                │   └── apps/
+                │       └── SoloMD.png
+                └── 32x32/
+                    └── apps/
+                        └── SoloMD.png
+
+18 directories, 9 files
