@@ -1,0 +1,58 @@
+# AUR 包的构建产物结构快照（vtype-linux-git）
+# 来源: 本地 makepkg x86_64 构建 + aarch64 交叉/原生构建
+# 说明: 引擎库与词库由 vtype-setup 在用户机器上从官方 APK 生成，不在包内。
+#       包内只有本项目自己的 ARM64 宿主、Python 代理、bionic 运行时与 Fcitx5 插件。
+# 路径前缀: /usr
+
+usr/
+├── bin/
+│   ├── vtype-cloud*          # Python 入口包装，exec wetype-cloud.py
+│   ├── vtype-demo*           # 终端试打，调用 wetype-ime-demo.sh
+│   └── vtype-setup*          # Python；下载 APK、打补丁、装词库（root）
+├── lib/
+│   ├── fcitx5/
+│   │   └── libfcitx5-wetype.so     # Fcitx5 输入法插件（C++）
+│   └── wetype-ime/
+│       └── arm64/
+│           ├── wetype-harness*      # ARM64 JNI 宿主（NDK 交叉编译）
+│           ├── libwetype-cloud.so*  # Python 代理的 JNI 桥接库
+│           ├── lib/
+│           │   └── libandroid.so    # libandroid 替身（AAsset/ALooper）
+│           ├── qemu-aarch64-static -> /usr/bin/qemu-aarch64   # 仅 x86_64
+│           ├── sysroot/
+│           │   ├── NOTICE
+│           │   ├── .image-sha256
+│           │   └── system/
+│           │       ├── bin/linker64
+│           │       └── lib64/{libc,libm,libdl,ld-android,liblog,libz,libc++}.so
+│           ├── cloud/               # Python 云代理与工具（中文文件名）
+│           │   ├── 实时云桥接.py
+│           │   ├── 配置与配对.py
+│           │   ├── 剪贴板同步.py
+│           │   ├── 语音识别.py
+│           │   └── ...
+│           ├── cloud_proxy.py -> cloud/实时云桥接.py（内容复制）
+│           ├── wetype-cloud.py      # 云命令入口
+│           ├── wetype-ime-demo.sh   # 终端候选测试
+│           ├── dicts/               # 空目录，vtype-setup 填充
+│           └── scripts/             # 安装期下载/校验/打补丁脚本
+│               ├── prepare_assets.sh
+│               ├── fetch_apk.py
+│               ├── 10_patch_libs.sh
+│               ├── 17_disable_scan_sig.py
+│               ├── 21_fake_appender.py
+│               ├── test_bionic_daemon.py
+│               └── wetype-cloud.py
+└── share/
+    ├── fcitx5/
+    │   ├── addon/wetype.conf
+    │   └── inputmethod/wetype-im.conf
+    ├── icons/hicolor/256x256/apps/wetype-ime.png
+    ├── doc/wetype-ime/
+    │   ├── Apache-2.0.txt
+    │   ├── JNI-SOURCE.md
+    │   └── bionic-NOTICE
+    └── licenses/vtype-linux-git/LICENSE
+
+# aarch64 差异: 无 qemu-aarch64-static 符号链接；wetype-harness 的 ELF 解释器
+# 在 package() 中用 patchelf 指向 sysroot/system/bin/linker64，原生执行。
