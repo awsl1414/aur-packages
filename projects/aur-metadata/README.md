@@ -49,16 +49,27 @@ uv run aur-metadata healthcheck                           # 探测自身端口�
 
 ### 使用已发布镜像
 
-推送到 `dev` 时自动构建并推送多架构镜像（linux/amd64、linux/arm64）。打哪些
-tag 取决于 `pyproject.toml` 的版本号是否已发布过：
+镜像分两条线，由两个 workflow 各自负责：
 
-| 情况 | tag |
-| ---- | --- |
-| 版本号是新的（首次出现） | `v<版本号>` 与 `latest` |
-| 版本号已存在（改代码未升版本） | `dev` 与 `dev-<短哈希>`，不覆盖 `latest` |
+| workflow | 触发 | 产出 tag |
+| ---- | ---- | ---- |
+| `publish-metadata-image.yml` | 推送 `dev` | `dev`、`dev-<短哈希>` |
+| `release-metadata.yml` | 手动触发，选递增类型 | `v<版本号>`、`latest` |
 
-所以发版流程是：改完代码 → 升 `pyproject.toml` 版本 → 推 `dev` → 拿到
-`v<版本号>` 镜像。未升版本的提交只产出 `dev` 标签，便于验证而不影响用户。
+推 `dev` 只产出验证用标签，不会移动 `latest`。正式版本必须走发版 workflow。
+
+### 版本号的唯一真相源
+
+`projects/aur-metadata/pyproject.toml` 的 `version` 是唯一真相源，**由 CI 写入，
+不要手改**。发版流程：
+
+1. 在 Actions 里手动运行 `Release aur-metadata`，选择 `patch` / `minor` / `major`
+2. CI 跑测试，按当前版本递增，写回 `pyproject.toml` 并 `uv lock`
+3. CI 提交到 `dev`、打 git tag `aur-metadata-v<版本>`、构建推送镜像
+
+发版前 CI 会检查目标版本在 Docker Hub 与 GHCR 是否已存在，存在即失败，不会
+覆盖已发布的 tag。人只能决定「升哪一位」，不能决定具体版本号，也不会漏升
+`uv.lock` 或漏打 tag。
 
 ```bash
 docker pull awsl1414/aur-metadata:latest          # 最新发布版

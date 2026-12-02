@@ -1,5 +1,8 @@
-name: Publish aur-metadata image
+name: Publish aur-metadata dev image
 
+# 只构建 dev 标签的验证镜像。正式版本（v<version> 与 latest）由
+# release-metadata.yml 发布：版本号由那个 workflow 递增并提交，人工不能手写。
+# 两者职责分开后，dev 分支上的任何改动都不会移动 latest。
 on:
   push:
     # dev 是本仓库的默认分支与主开发线（定时采集、CI 均在此跑），镜像在 dev
@@ -59,38 +62,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Read package version
-        id: version
-        run: |
-          version=$(grep -m1 '^version' projects/aur-metadata/pyproject.toml | cut -d'"' -f2)
-          if [ -z "$version" ]; then
-            echo "::error::projects/aur-metadata/pyproject.toml 未解析到 version"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Package version: $version"
-
-      # 版本号未升时（自上次发布以来只改了别的东西），远端已有该版本的镜像，
-      # 说明这次是开发中的中间状态：只打 dev 标签供验证，不覆盖 v<version>
-      # 与 latest，避免把未发布的代码变成用户默认拉到的版本
-      - name: Check if version already published
-        id: release
-        run: |
-          tag="v${{ steps.version.outputs.version }}"
-          # 只把 200 视为已发布；网络错误或非 200 一律按未发布处理，
-          # 宁可重复发布（幂等）也不要漏发
-          code=$(curl -s -o /dev/null -w '%{http_code}' \
-            "https://hub.docker.com/v2/repositories/${DOCKERHUB_OWNER}/${IMAGE_NAME}/tags/${tag}/")
-          if [ "$code" = "200" ]; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "dev=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::$tag 已发布，本轮只推 dev 标签供验证"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-            echo "dev=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::$tag 尚未发布，本轮将发布正式版本"
-          fi
-
+      # dev 镜像只用于验证，标签固定为 dev 与 dev-<sha>，不读取版本号也不碰
+      # v<version>/latest：正式版本由 release-metadata.yml 单独发布
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
@@ -117,15 +90,12 @@ jobs:
           images: |
             ${{ env.DOCKERHUB_OWNER }}/${{ env.IMAGE_NAME }}
             ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
-          # 单一 step 内按 release 取值分支：tag 沿用仓库既有约定 v<version>
-          # （历史镜像为 v1.0.0~v1.0.2），version 字段本身不带 v，显式加前缀。
-          # dev 分支构建只在版本号未发布时出现，此时用 dev 标签供验证，
-          # 避免中间状态覆盖 latest
+          # 只产出 dev 系列标签。正式版本（v<version> 与 latest）由
+          # release-metadata.yml 在版本递增后发布，这里出现它们会把未发布代码
+          # 推成用户默认拉到的镜像
           tags: |
-            type=raw,value=v${{ steps.version.outputs.version }},enable=${{ steps.release.outputs.publish }}
-            type=raw,value=latest,enable=${{ steps.release.outputs.publish }}
-            type=raw,value=dev,enable=${{ steps.release.outputs.dev }}
-            type=sha,format=short,prefix=dev-,enable=${{ steps.release.outputs.dev }}
+            type=raw,value=dev
+            type=sha,format=short,prefix=dev-
 
       - name: Build and push
         uses: docker/build-push-action@v6
