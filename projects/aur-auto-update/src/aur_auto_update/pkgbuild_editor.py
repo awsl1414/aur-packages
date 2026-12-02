@@ -1,6 +1,7 @@
 """PKGBUILD 文件编辑器模块"""
 
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 from aur_auto_update.constants import HashAlgorithmEnum
@@ -166,6 +167,40 @@ class PKGBUILDEditor:
         """获取当前 pkgrel 值"""
         value = self._get_scalar_field_as_int("pkgrel", 1)
         return value if value is not None else 1
+
+    @staticmethod
+    def _vcs_pkgver_pattern(length: int) -> re.Pattern[str]:
+        """VCS pkgver 的结构：``r<计数>`` 或 8 位日期，后接 ``.`` 与定长短 SHA。
+
+        只认这两种前缀：否则 ``pkgver=20261202`` 这类纯数字版本会被当成短 SHA。
+        """
+        return re.compile(rf"(?P<prefix>r\d+|\d{{8}})\.(?P<sha>[0-9a-f]{{{length}}})")
+
+    @classmethod
+    def extract_short_sha(cls, pkgver: str, length: int = 7) -> str | None:
+        """从 ``pkgver`` 取出 ``length`` 位短 SHA，不符合 VCS 版本结构时返回 None。"""
+        match = cls._vcs_pkgver_pattern(length).fullmatch(pkgver)
+        return match.group("sha") if match else None
+
+    @classmethod
+    def build_vcs_pkgver(
+        cls, current_pkgver: str, new_short_sha: str, length: int = 7
+    ) -> str:
+        """构造 VCS 包的新 pkgver：保留旧版本前缀，只替换短 SHA。
+
+        ``length`` 须与 ``extract_short_sha`` 一致（即配置的 short_sha_length）。
+        旧版本不符合 VCS 版本结构时回退为 ``r<epoch-second>.<sha>``，仍满足
+        ``r\\d+`` 前缀结构，下次可被 ``extract_short_sha`` 识别。
+
+        回退分支不能用日期（``YYYYMMDD``）作前缀：同一天内远端出现两次新提交时
+        前缀相同，比较落到短 SHA 段；``compare_versions`` 对非数字段按字符串比较，
+        ``1234567`` 会排在 ``abcdef1`` 之前，新版本被判为更旧、AUR 侧出现降级。
+        epoch 秒随时间单调递增，与短 SHA 的字典序无关。
+        """
+        match = cls._vcs_pkgver_pattern(length).fullmatch(current_pkgver)
+        if match is not None:
+            return f"{match.group('prefix')}.{new_short_sha}"
+        return f"r{int(datetime.now(UTC).timestamp())}.{new_short_sha}"
 
     def get_checksum(
         self, *, arch: str | None = None, hash_algorithm: str = HashAlgorithmEnum.B2.value

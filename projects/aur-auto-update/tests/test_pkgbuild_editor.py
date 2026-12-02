@@ -1,11 +1,14 @@
 """PKGBUILD 编辑器单元测试"""
 
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from aur_auto_update.constants import HashAlgorithmEnum
 from aur_auto_update.pkgbuild_editor import PKGBUILDEditor
+from aur_auto_update.utils.version_utils import compare_versions
 
 PKGBUILD_TEMPLATE: str = """\
 # Maintainer: test <test@test.com>
@@ -350,3 +353,99 @@ class TestNewlineInjectionGuard:
             editor.update_checksum(
                 "abc\nb2sums=()", HashAlgorithmEnum.SHA512.value, arch="x86_64"
             )
+
+
+class TestVcsPkgverHelpers:
+    """VCS 版本辅助：短 SHA 提取与版本构造（不读写文件）"""
+
+    def test_extract_r_count_form(self) -> None:
+        """r<计数>.<sha> 形态取出短 SHA"""
+        assert PKGBUILDEditor.extract_short_sha("r120.c1cb167") == "c1cb167"
+
+    def test_extract_date_form(self) -> None:
+        """YYYYMMDD.<sha> 形态取出短 SHA"""
+        assert PKGBUILDEditor.extract_short_sha("20261202.c1cb167") == "c1cb167"
+
+    def test_extract_plain_version_returns_none(self) -> None:
+        """无短 SHA 的普通版本返回 None"""
+        assert PKGBUILDEditor.extract_short_sha("1.2.3") is None
+
+    def test_extract_digit_only_pkgver_returns_none(self) -> None:
+        """纯数字日期版本（8 位全数字）不以 . 结尾短 SHA，不应被误判"""
+        assert PKGBUILDEditor.extract_short_sha("20261202") is None
+
+    def test_extract_respects_length(self) -> None:
+        """位数不符（这里 10 位）视为不可识别"""
+        assert PKGBUILDEditor.extract_short_sha("r120.c1cb1670a1", length=7) is None
+        assert PKGBUILDEditor.extract_short_sha("r120.c1cb1670a1", length=10) == (
+            "c1cb1670a1"
+        )
+
+    def test_extract_unknown_prefix_returns_none(self) -> None:
+        """前缀既非 r<数字> 也非 8 位日期时返回 None（如 1.2.c1cb167）"""
+        assert PKGBUILDEditor.extract_short_sha("1.2.c1cb167") is None
+
+    def test_build_keeps_r_count_prefix(self) -> None:
+        """r<计数> 前缀保留，只替换短 SHA"""
+        assert PKGBUILDEditor.build_vcs_pkgver("r120.c1cb167", "abcdef1") == (
+            "r120.abcdef1"
+        )
+
+    def test_build_keeps_date_prefix(self) -> None:
+        """日期前缀保留，只替换短 SHA"""
+        assert PKGBUILDEditor.build_vcs_pkgver("20261202.c1cb167", "abcdef1") == (
+            "20261202.abcdef1"
+        )
+
+    def test_build_falls_back_to_epoch_when_unrecognized(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """旧版本无可识别前缀时回退为 r<epoch>.<sha>，且生成结果可被再次识别"""
+
+        class _FixedDatetime(datetime):
+            @classmethod
+            def now(cls, tz: Any = None) -> "_FixedDatetime":
+                return cls(2027, 1, 15, tzinfo=UTC)
+
+        monkeypatch.setattr("aur_auto_update.pkgbuild_editor.datetime", _FixedDatetime)
+        epoch = int(datetime(2027, 1, 15, tzinfo=UTC).timestamp())
+        built = PKGBUILDEditor.build_vcs_pkgver("1.2.3", "abcdef1")
+        assert built == f"r{epoch}.abcdef1"
+        # 回退结果必须能通过 extract_short_sha：否则下次更新又会走一次回退
+        assert PKGBUILDEditor.extract_short_sha(built) == "abcdef1"
+
+    def test_build_fallback_is_monotonic_within_a_day(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """同日两次回退得到递增的 epoch 前缀，不依赖短 SHA 的字典序"""
+
+        def _at(second: int) -> type[datetime]:
+            class _Fixed(datetime):
+                @classmethod
+                def now(cls, tz: Any = None) -> "_Fixed":
+                    return cls(2027, 1, 15, 0, 0, second, tzinfo=UTC)
+
+            return _Fixed
+
+        monkeypatch.setattr(
+            "aur_auto_update.pkgbuild_editor.datetime", _at(1)
+        )
+        earlier = PKGBUILDEditor.build_vcs_pkgver("1.2.3", "1234567")
+        # 短 SHA 字典序更小（'1' < 'a'），旧实现的同日日期前缀会把它判为更旧
+        monkeypatch.setattr(
+            "aur_auto_update.pkgbuild_editor.datetime", _at(2)
+        )
+        later = PKGBUILDEditor.build_vcs_pkgver("1.2.3", "abcdef1")
+        assert compare_versions(later, earlier) > 0
+
+    def test_build_uses_explicit_length(self) -> None:
+        """length 由调用方传入，配置改动后仍能匹配旧版本"""
+        assert PKGBUILDEditor.build_vcs_pkgver(
+            "r120.c1cb1670", "abcdef12", length=8
+        ) == "r120.abcdef12"
+        # 旧版本是 7 位、新配置是 8 位 → 无法识别前缀，走日期分支
+        assert (
+            PKGBUILDEditor.build_vcs_pkgver("r120.c1cb167", "abcdef12", length=8)
+            .split(".")[-1]
+            == "abcdef12"
+        )

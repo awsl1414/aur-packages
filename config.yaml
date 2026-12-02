@@ -183,3 +183,18 @@ packages:
       assets:
         x86_64: "*_amd64.deb"
         aarch64: "*_arm64.deb"
+
+  # VCS 包（source 为 git+https://、校验和 SKIP）：版本取自远端提交，不请求
+  # metadata，也不下载产物。repo 须与 PKGBUILD 的 source 一致；short_sha_length
+  # 须与 PKGBUILD 中 pkgver() 的 --short= 位数一致，否则每次检查都会判定有新版本。
+  vtype-linux-git:
+    name: vtype-linux-git
+    pkgbuild: "packages/vtype-linux-git/PKGBUILD"
+    enable: true
+    arch:
+      - x86_64
+      - aarch64
+    vcs:
+      repo: "https://github.com/zhl-HFUT/vtype-linux.git"
+      ref: "HEAD"
+      short_sha_length: 7

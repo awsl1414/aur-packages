@@ -17,13 +17,14 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
-from aur_auto_update.config import ConfigLoader, PackageConfig
+from aur_auto_update.config import ConfigLoader, PackageConfig, VcsSourceConfig
 from aur_auto_update.constants import ArchEnum
 from aur_auto_update.fetcher import Fetcher
 from aur_auto_update.parsers.api_parser import ApiParser, ParsedPackage
 from aur_auto_update.pkgbuild_editor import PKGBUILDEditor
 from aur_auto_update.services.github_release_service import GithubReleaseService
 from aur_auto_update.services.package_version_provider import PackageVersionProvider
+from aur_auto_update.services.vcs_version_service import VcsVersionService
 from aur_auto_update.utils.downloader import Downloader
 from aur_auto_update.utils.hash import calculate_file_hash
 from aur_auto_update.utils.url_utils import generate_download_filename
@@ -90,6 +91,9 @@ class PackageUpdater:
             self.parser,
             GithubReleaseService(self.fetcher),
         )
+
+        # VCS 包的版本来源：git ls-remote，与上面的 metadata/GitHub 链路完全独立
+        self.vcs_version_service = VcsVersionService()
 
         # 配置文件所在目录为 PKGBUILD 与下载目录的解析基准
         # （config.yaml 位于仓库根，故即仓库根）
@@ -278,6 +282,12 @@ class PackageUpdater:
         logger.info("开始更新包: %s", package_name)
 
         try:
+            # VCS 包没有发布产物，走独立的版本查询路径，不请求 metadata
+            if package_config.vcs is not None:
+                return await self._update_vcs_package(
+                    package_name, package_config, package_config.vcs
+                )
+
             # 获取生效的哈希算法（包级覆盖 > 全局默认），同时决定 API 查询参数
             hash_algorithm = package_config.get_effective_hash_algorithm(
                 self.config.settings.hash_algorithm
@@ -341,6 +351,49 @@ class PackageUpdater:
         except Exception:
             logger.exception("更新包 %s 时发生异常", package_name)
             return False
+
+    async def _update_vcs_package(
+        self,
+        package_name: str,
+        package_config: PackageConfig,
+        vcs: VcsSourceConfig,
+    ) -> bool:
+        """更新 VCS 包：比对远端提交短 SHA，只改 pkgver 与 pkgrel。
+
+        ``source`` 与校验和字段一律不动：VCS 源的校验和约定为 ``SKIP``，
+        ``source`` 由维护者手写。
+        """
+        pkgbuild_path = self._get_pkgbuild_path(package_config.pkgbuild)
+        logger.info("  PKGBUILD路径: %s", pkgbuild_path)
+        if not pkgbuild_path.exists():
+            logger.error("  PKGBUILD文件不存在: %s", pkgbuild_path)
+            return False
+
+        editor = PKGBUILDEditor(pkgbuild_path)
+        current_version = editor.get_pkgver()
+        logger.info("  当前版本: %s", current_version)
+
+        logger.info("  查询远端提交: %s %s", vcs.repo, vcs.ref)
+        remote_sha = await self.vcs_version_service.probe(
+            vcs.repo, vcs.ref, vcs.short_sha_length
+        )
+        logger.info("  远端短 SHA: %s", remote_sha)
+
+        if editor.extract_short_sha(current_version, vcs.short_sha_length) == remote_sha:
+            logger.info("  已是最新（%s），PKGBUILD 未修改", current_version)
+            return True
+
+        # 沿用旧版本前缀（r<count>. 或日期），只替换短 SHA
+        new_version = editor.build_vcs_pkgver(
+            current_version, remote_sha, vcs.short_sha_length
+        )
+        logger.info("  版本更新: %s → %s", current_version, new_version)
+        editor.update_pkgver(new_version)
+        # AUR 惯例：新 pkgver 重置 pkgrel 为 1
+        editor.update_pkgrel(1)
+        editor.save()
+        logger.info("  包 %s 更新完成!", package_name)
+        return True
 
     @staticmethod
     def _field_arch(arch_value: str) -> str | None:

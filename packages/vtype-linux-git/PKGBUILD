@@ -1,13 +1,13 @@
 # Maintainer: logan_reed <liulingzhang.work@icloud.com>
 
-# 跟踪 awsl1414/vtype-linux 的 main 分支：该 fork 无 tag、无 release，版本只能由
-# commit 推导。上游是 zhl-HFUT/vtype-linux 的镜像式 fork（两者 main 一致）。
+# 跟踪 zhl-HFUT/vtype-linux 的 main 分支：上游无 tag、无 release，版本只能由
+# commit 推导。
 pkgname=vtype-linux-git
 pkgver=r120.c1cb167
 pkgrel=1
 pkgdesc="Run WeChat input method's official Android engine under Fcitx5"
 arch=('x86_64' 'aarch64')
-url="https://github.com/awsl1414/vtype-linux"
+url="https://github.com/zhl-HFUT/vtype-linux"
 license=('GPL-3.0-or-later')
 depends=('fcitx5' 'python' 'python-cryptography' 'snappy')
 # 插件在非 aarch64 主机上按名字找 `qemu-aarch64-static`；Arch 的 qemu-user 只提供

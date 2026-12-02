@@ -1,7 +1,7 @@
 # vtype-linux-git
 
-[VType Linux](https://github.com/awsl1414/vtype-linux) —— 在 Fcitx5 里运行微信输入法
-官方 Android 引擎。本包跟踪该 fork 的 `main` 分支（上游无 tag、无 release）。
+[VType Linux](https://github.com/zhl-HFUT/vtype-linux) —— 在 Fcitx5 里运行微信输入法
+官方 Android 引擎。本包跟踪上游 `main` 分支（上游无 tag、无 release）。
 
 ## 安装
 
@@ -36,7 +36,7 @@ vtype-cloud enable --timer
 ```
 
 剪贴板互通、语音输入均为可选且默认关闭，启用后会把相应内容发给官方服务器。
-完整说明见上游 [docs/](https://github.com/awsl1414/vtype-linux/tree/main/docs)。
+完整说明见上游 [docs/](https://github.com/zhl-HFUT/vtype-linux/tree/main/docs)。
 
 ## 其他命令
 

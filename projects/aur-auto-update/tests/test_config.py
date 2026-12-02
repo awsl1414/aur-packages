@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from aur_auto_update.config import ConfigLoader, PackageConfig
+from aur_auto_update.config import ConfigLoader, PackageConfig, VcsSourceConfig
 from aur_auto_update.constants import ArchEnum
 
 
@@ -351,3 +351,91 @@ class TestGithubSourceConfig:
             }
         )
         assert config.github is not None
+
+
+class TestVcsSourceConfig:
+    """VCS 包配置：默认值、短 SHA 长度边界与 vcs/github 互斥"""
+
+    def test_vcs_optional(self) -> None:
+        """未配置 vcs 的包照常加载，vcs 为 None"""
+        config = PackageConfig(name="qq", pkgbuild="packages/qq/PKGBUILD")
+        assert config.vcs is None
+
+    def test_vcs_defaults(self) -> None:
+        """ref 默认 HEAD，short_sha_length 默认 7"""
+        vcs = VcsSourceConfig(repo="https://github.com/owner/repo.git")
+        assert vcs.ref == "HEAD"
+        assert vcs.short_sha_length == 7
+
+    def test_vcs_length_lower_bound_ok(self) -> None:
+        """short_sha_length=4 是允许的下界"""
+        vcs = VcsSourceConfig(
+            repo="https://github.com/owner/repo.git", short_sha_length=4
+        )
+        assert vcs.short_sha_length == 4
+
+    def test_vcs_length_upper_bound_ok(self) -> None:
+        """short_sha_length=40（完整 SHA）是允许的上界"""
+        vcs = VcsSourceConfig(
+            repo="https://github.com/owner/repo.git", short_sha_length=40
+        )
+        assert vcs.short_sha_length == 40
+
+    @pytest.mark.parametrize("length", [3, 41, 0])
+    def test_vcs_length_out_of_range_rejected(self, length: int) -> None:
+        """超出 4..40 的长度在加载期报错，而不是运行时截出空串"""
+        with pytest.raises(ValueError, match="short_sha_length"):
+            VcsSourceConfig(
+                repo="https://github.com/owner/repo.git", short_sha_length=length
+            )
+
+    @pytest.mark.parametrize("field", ["repo", "ref"])
+    def test_vcs_blank_field_rejected(self, field: str) -> None:
+        """repo/ref 为空字符串或纯空白时构造失败（错误信息点名字段）"""
+        payload = {"repo": "https://github.com/owner/repo.git", field: "   "}
+        with pytest.raises(ValueError, match=field):
+            VcsSourceConfig.model_validate(payload)
+
+    def test_vcs_and_github_exclusive(self) -> None:
+        """同时配置 vcs 与 github → 构造失败，错误信息点名包并说明互斥"""
+        with pytest.raises(ValueError, match="vcs 与 github 互斥"):
+            PackageConfig.model_validate(
+                {
+                    "name": "app",
+                    "pkgbuild": "packages/app/PKGBUILD",
+                    "arch": ["x86_64"],
+                    "vcs": {"repo": "https://github.com/owner/repo.git"},
+                    "github": {
+                        "repo": "owner/repo",
+                        "version": {"regex": r"v(.+)"},
+                        "assets": {"x86_64": "*"},
+                    },
+                }
+            )
+
+    def test_vcs_package_loads_from_yaml(self, tmp_path: Path) -> None:
+        """yaml 中的 vcs 段按预期解析为 VcsSourceConfig"""
+        config_file = tmp_path / "config.yaml"
+        config_file.write_text(
+            """
+settings:
+  api:
+    base_url: https://example.com/api/v1/packages
+packages:
+  demo-git:
+    name: demo-git
+    pkgbuild: packages/demo-git/PKGBUILD
+    arch: [x86_64]
+    vcs:
+      repo: https://github.com/owner/repo.git
+      ref: refs/heads/main
+      short_sha_length: 8
+""",
+            encoding="utf-8",
+        )
+        loader = ConfigLoader.load_from_yaml(config_file)
+        vcs = loader.packages["demo-git"].vcs
+        assert vcs is not None
+        assert vcs.repo == "https://github.com/owner/repo.git"
+        assert vcs.ref == "refs/heads/main"
+        assert vcs.short_sha_length == 8

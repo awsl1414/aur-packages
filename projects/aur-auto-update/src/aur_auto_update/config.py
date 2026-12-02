@@ -5,7 +5,14 @@ import re
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from aur_auto_update.constants import ArchEnum, HashAlgorithmEnum
 
@@ -146,12 +153,35 @@ class GithubSourceConfig(BaseModel):
         return value
 
 
+class VcsSourceConfig(BaseModel):
+    """VCS 来源包的配置：版本由远端仓库的提交标识决定。
+
+    ``repo`` 为完整克隆 URL（与 PKGBUILD 的 source 一致），``ref`` 可以是分支
+    （如 ``refs/heads/main``）或 tag，默认远端 HEAD。``short_sha_length`` 决定
+    比对与写入 PKGBUILD 的短 SHA 位数，必须与 PKGBUILD 中 ``pkgver()`` 使用的
+    位数一致，否则每次检查都会判定为有新版本。
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    repo: str
+    ref: str = "HEAD"
+    short_sha_length: int = Field(default=7, ge=4, le=40)
+
+    @field_validator("repo", "ref")
+    @classmethod
+    def _check_non_blank(cls, value: str, info: ValidationInfo) -> str:
+        if not value.strip():
+            raise ValueError(f"vcs.{info.field_name} 不可为空")
+        return value
+
+
 class PackageConfig(BaseModel):
     """单个包的配置。
 
     ``name`` 为 ``aur-metadata`` 中注册的包名（用于拼接 API 查询 URL）。
     ``github`` 可选：配置后该包在 metadata 请求失败时回退到本地 GitHub
-    release 解析。
+    release 解析。``vcs`` 可选：配置后该包按 VCS 包处理，完全不请求 metadata。
     """
 
     model_config = ConfigDict(extra="ignore")
@@ -163,6 +193,20 @@ class PackageConfig(BaseModel):
     enable: bool = Field(default=True)
     hash_algorithm: str | None = None
     github: GithubSourceConfig | None = None
+    vcs: VcsSourceConfig | None = None
+
+    @model_validator(mode="after")
+    def _check_vcs_github_exclusive(self) -> "PackageConfig":
+        """vcs 与 github 互斥。
+
+        两者都声明「版本来自哪里」，同时存在时结果取决于代码执行顺序；
+        且 VCS 包没有发布产物，github 的 release 资产对它没有意义。
+        """
+        if self.vcs is not None and self.github is not None:
+            raise ValueError(
+                f"包 {self.name}: vcs 与 github 互斥，只能配置其中一个"
+            )
+        return self
 
     @model_validator(mode="after")
     def _check_github_assets_cover_archs(self) -> "PackageConfig":
