@@ -113,6 +113,10 @@ jobs:
       - name: Commit and tag
         run: |
           version="${{ steps.bump.outputs.version }}"
+          # env 里的 GIT_AUTHOR_* 只作用于 git 命令本身，git commit 还需要仓库级
+          # user.name/user.email，否则报 "Committer identity unknown"
+          git config user.name "${GIT_AUTHOR_NAME}"
+          git config user.email "${GIT_AUTHOR_EMAIL}"
           git add projects/aur-metadata/pyproject.toml uv.lock
           git commit -m "chore(release): 发布 aur-metadata v${version}" \
                     -m "Co-Authored-By: github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
