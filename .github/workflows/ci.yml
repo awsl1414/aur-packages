@@ -19,10 +19,10 @@ jobs:
     name: Lint / Type check / Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v8.1.0
+        uses: astral-sh/setup-uv@v10.4.1
         with:
           enable-cache: true
           cache-dependency-glob: |
@@ -51,9 +51,9 @@ jobs:
     name: Agent config (rulesync / openspec)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           # OpenSpec 要求 Node >= 22.20；rulesync 亦在 Node 上运行
           node-version: '22.20'
