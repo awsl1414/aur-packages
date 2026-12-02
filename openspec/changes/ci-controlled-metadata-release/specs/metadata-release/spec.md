@@ -58,7 +58,10 @@ CI 计算出的新版本 SHALL 严格大于当前版本。
 ### Requirement: 发版产出的标签集合
 
 一次成功的发版 SHALL 产出：git tag `aur-metadata-v<版本>`、镜像 tag
-`v<版本>` 与 `latest`。
+`v<版本>`、`latest` 与 `dev`。
+
+发版 MUST 前移 `dev`：生产部署固定拉取该标签，若发版不前移它，生产会长期停在
+发布前的中间构建上。
 
 推送 `dev` 的普通提交 SHALL 只产出镜像 tag `dev` 与 `dev-<短哈希>`，
 MUST NOT 修改 `latest` 或任何 `v<版本>` 标签。
@@ -69,4 +72,4 @@ MUST NOT 修改 `latest` 或任何 `v<版本>` 标签。
 
 #### Scenario: 成功发版
 - **WHEN** 发版 workflow 完整通过
-- **THEN** `latest` 与 `v<新版本>` 指向本次构建，且仓库中存在同名 git tag
+- **THEN** `latest`、`dev` 与 `v<新版本>` 均指向本次构建，且仓库中存在同名 git tag

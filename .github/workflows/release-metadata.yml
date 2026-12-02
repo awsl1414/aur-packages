@@ -163,6 +163,9 @@ jobs:
           tags: |
             type=raw,value=v${{ needs.bump.outputs.version }}
             type=raw,value=latest
+            # dev 同时前移：生产环境（sheng）固定拉 dev 标签，发版后必须让它
+            # 与正式版一致，否则该机器会长期停在发布前的中间构建上
+            type=raw,value=dev
 
       - name: Build and push
         uses: docker/build-push-action@v7
@@ -190,5 +193,7 @@ jobs:
           - git tag: \`aur-metadata-v${{ needs.bump.outputs.version }}\`
           - Docker Hub: \`${{ env.DOCKERHUB_OWNER }}/${{ env.IMAGE_NAME }}:v${{ needs.bump.outputs.version }}\`
           - GHCR: \`ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:v${{ needs.bump.outputs.version }}\`
+          - 同时已前移 \`dev\` 与 \`latest\` 标签
           - 拉取：\`docker pull ${{ env.DOCKERHUB_OWNER }}/${{ env.IMAGE_NAME }}:latest\`
+          - sheng 等固定拉 \`dev\` 的部署：\`docker compose pull && docker compose up -d\`
           EOF

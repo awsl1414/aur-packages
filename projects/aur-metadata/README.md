@@ -54,9 +54,12 @@ uv run aur-metadata healthcheck                           # 探测自身端口�
 | workflow | 触发 | 产出 tag |
 | ---- | ---- | ---- |
 | `publish-metadata-image.yml` | 推送 `dev` | `dev`、`dev-<短哈希>` |
-| `release-metadata.yml` | 手动触发，选递增类型 | `v<版本号>`、`latest` |
+| `release-metadata.yml` | 手动触发，选递增类型 | `v<版本号>`、`latest`、`dev` |
 
 推 `dev` 只产出验证用标签，不会移动 `latest`。正式版本必须走发版 workflow。
+
+发版会同时前移 `dev`：生产部署（如 sheng）固定拉 `dev` 标签，不改它会让那台
+机器停在发布前的中间构建上。
 
 ### 版本号的唯一真相源
 
