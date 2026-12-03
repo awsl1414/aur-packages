@@ -84,9 +84,10 @@ depends=('gtk3' 'nss' 'alsa-lib' 'at-spi2-core' 'cups' 'libdrm' 'mesa' 'libxkbco
 ## 四、桌面集成 [推荐实践]
 
 图标目录、`Icon=` 写法、许可证字段属于通用规则，见 [packaging-guide.md](packaging-guide.md)「图标安装」与「license」。
-Electron 包额外需要注意两点：
+Electron 包额外需要注意三点：
 
-- `.desktop` 的 `Exec=` 必须指向包在 `/usr/bin/` 安装的实际启动器；命令名不必等于包名，不能残留上游 `/opt/...` 绝对路径
+- `.desktop` 的 `Exec=` 必须指向包在 `/usr/bin/` 安装的图形入口，不能残留上游 `/opt/...` 绝对路径，也不能指向只提供 CLI 的命令。判断依据是实测该命令无参数时是否出窗口
+- 上游把 `/usr/bin/<name>` 做成 CLI shim 时（无参数只打印帮助，开窗要 `open` 子命令），另建一个指向 Electron 主二进制的 `/usr/bin/<name>-gui` 并让 `Exec=` 使用。`Orca` 就是这种形态
 - `StartupWMClass` 与上游窗口类一致（`xprop WM_CLASS` 实测），否则任务栏图标分组失效
 - 许可证：Electron 分发额外带 `LICENSE.electron.txt` 与 `LICENSES.chromium.html`，按上游实际文件安装
 

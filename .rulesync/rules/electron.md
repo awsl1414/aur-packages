@@ -21,6 +21,6 @@ globs: ["packages/**"]
 3. 按 `CARCH` 剔除无关平台的预编译产物（`orcad-template/targets`、`ripgrep`、koffi 的 musl 目录等）；
    无法判断用途的目录保留
 4. 依赖用 `ldd` + `namcap` 实测，不从框架推断；`options=('!strip' '!debug')` 必须同时存在
-5. `.desktop` 的 `Exec=` 指向 `/usr/bin/` 的实际启动器；`StartupWMClass` 用 `xprop WM_CLASS` 实测
+5. `.desktop` 的 `Exec=` 指向 `/usr/bin/` 的图形入口；上游把 `/usr/bin/<name>` 做成 CLI shim 时另建 `<name>-gui` 链接，`StartupWMClass` 用 `xprop WM_CLASS` 实测
 
 其余细节（依赖声明、桌面集成、失败模式表）以 `docs/electron-packaging.md` 为准。
