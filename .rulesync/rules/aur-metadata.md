@@ -50,6 +50,34 @@ src/aur_metadata/
 契约文本在 `docs/api.md`。改这些位置属破坏性变更，须走 specs 并写迁移方式；
 仅改内部结构、日志、采集实现不属于契约变更。
 
+## 包更新测试必须离线 mock（metadata 与 auto-update 两侧）
+
+验证包的版本/URL 采集与 PKGBUILD 改写一律走离线夹具，不请求真实上游（网络不稳、
+上游变更会让测试假失败）。夹具优先用抓取的真实响应，不用手写占位数据。
+
+**aur-metadata 侧**（`tests/test_collect_pipeline.py`）：
+
+- 新增或修改包后，在 `_SOURCES` 补一项：上游响应存 `tests/fixtures/`（真实抓取，
+  不加时间戳/裁剪成假数据），写清期望的版本与各架构 URL。
+- 该测试从仓库真实 `configs/packages.toml` 取包定义、经 `get_parser` 构造解析器、
+  用 `FakeFetcher` 喂夹具跑完整采集落库链路；规则写错或子表挂错包都会在此暴露。
+- 版本从安装包头部提取的包（qq / zcode），把真实 deb 的前若干 KB 存成 fixture
+  （`.bin`）；无法下载真实安装包时（如 QQ 需签名）用 `build_deb` 合成等价结构。
+- 需要签名/鉴权 RPC 的包（QQ）用 `httpx.MockTransport` 替换 `httpx.AsyncClient`。
+- `test_every_package_has_offline_coverage` 会在新增包漏补夹具时失败。
+- 仅解析规则层的断言放 `tests/test_rule_parser.py`；不要在测试里手抄 `packages.toml`
+  的规则，否则 TOML 改动不会让测试失败。
+
+**aur-auto-update 侧**（`tests/test_package_updater_flow.py`）：
+
+- 覆盖非 VCS 包的完整 `update_package` 链路：metadata 响应 → 下载 → 计算校验和 →
+  改写 pkgver/pkgrel/source_<arch>/sums，断言 PKGBUILD 实际文本。
+- 只桩掉外部副作用：metadata 请求（`_FakeFetcher`）、aria2c 下载（`_FakeDownloader`）；
+  校验和用真实 `calculate_file_hash` 对桩写入的字节计算，不手写常量。
+- 输入用固定的最小 PKGBUILD，不读仓库当前 `packages/*/PKGBUILD`（避免断言随上游
+  版本漂移）；包与真实配置的一致性由 metadata 侧测试负责。
+- 失败路径（metadata 失败、下载失败、PKGBUILD 缺失）必须断言 PKGBUILD 未被写坏。
+
 ## 开发命令
 
 ```bash

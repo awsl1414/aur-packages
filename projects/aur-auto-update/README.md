@@ -52,3 +52,13 @@ uv run --package aur-auto-update aur-auto-update --list        # 列出所有可
 - Python >= 3.13
 - aria2c（用于回退多线程下载）
 - uv（包管理器）
+
+## 测试
+
+```bash
+cd projects/aur-auto-update && uv run pytest
+```
+
+`tests/test_package_updater_flow.py` 覆盖非 VCS 包的完整更新链路（metadata 响应 →
+下载 → 计算校验和 → 改写 `pkgver`/`pkgrel`/`source_<arch>`/`sums`），用桩替换
+metadata 请求与 aria2c 下载，校验和走真实 `calculate_file_hash`，全程不触网。

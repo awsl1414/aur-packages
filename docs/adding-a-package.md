@@ -62,3 +62,24 @@ uv run aur-metadata debug-extract <包名>
 uv run --package aur-auto-update aur-auto-update --list
 uv run --package aur-auto-update aur-auto-update -p <包名>
 ```
+
+### 补离线测试（必做）
+
+上面两条命令会真实访问上游；网络不稳或上游临时变更时它们会失败，且每次新增包
+都要人工执行。注册完成后必须补一份离线测试，把「采集」与「更新」两条链路都覆盖：
+
+1. **metadata 采集**：在 `projects/aur-metadata/tests/test_collect_pipeline.py` 的
+   `_SOURCES` 补一项。放一份**真实抓取**的上游响应到 `projects/aur-metadata/tests/fixtures/`
+   （`.json`/`.html`；版本取自安装包头部的包再存前若干 KB 的 `.bin`），写清期望的
+   版本与各架构 URL。该测试从真实 `packages.toml` 取规则、经 `get_parser` 构造解析器、
+   用 `FakeFetcher` 喂夹具跑完整采集落库，不触网。
+   `test_every_package_has_offline_coverage` 会在漏补时失败。
+2. **updater 更新**：非 VCS 包在 `projects/aur-auto-update/tests/test_package_updater_flow.py`
+   已有通用用例覆盖 `update_package` 全流程（metadata 响应 → 桩下载 → 真实哈希 →
+   改写 PKGBUILD），输入是固定的最小 PKGBUILD；新增包一般无需新增用例，仅当包有
+   特殊 source 形态时才补。
+3. 跑测试确认：`cd projects/aur-metadata && uv run pytest`、
+   `cd projects/aur-auto-update && uv run pytest`。
+
+真实响应无法获取的环节（如需要签名的鉴权源）用结构等价的桩，并在测试文件头写明
+原因；不要用随意编造的占位数据代替真实链接。

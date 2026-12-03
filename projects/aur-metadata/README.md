@@ -147,3 +147,11 @@ mkdir -p data && chmod 0777 data
 ```bash
 uv run pytest       # 运行测试（本成员目录内）
 ```
+
+### 包采集测试（离线）
+
+`tests/test_collect_pipeline.py` 对 `configs/packages.toml` 中每个包跑完整采集链路：
+真实包定义 → `get_parser` → `FakeFetcher` 喂 `tests/fixtures/` 的真实上游响应 →
+落库，全程不触网。新增或修改包后须在 `_SOURCES` 补一项夹具，否则
+`test_every_package_has_offline_coverage` 失败。夹具优先用真实抓取的响应，不用手写
+占位数据。
