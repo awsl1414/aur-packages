@@ -20,6 +20,7 @@ package = false
 members = [
     "projects/aur-auto-update",
     "projects/aur-metadata",
+    "projects/aur-notify",
 ]
 
 [dependency-groups]
@@ -34,7 +35,7 @@ line-length = 100
 # uv workspace 成员为 src 布局，必须显式声明成员 src 路径，
 # 否则 ruff 解析不到 aur_metadata / aur_auto_update，isort 会把它们
 # 与第三方库混入同一分区（ruff 默认 src 仅含项目根与 <root>/src）
-src = ["projects/aur-metadata/src", "projects/aur-auto-update/src"]
+src = ["projects/aur-metadata/src", "projects/aur-auto-update/src", "projects/aur-notify/src"]
 
 [tool.ruff.lint]
 # ruff 0.16 起默认规则集由 59 条扩展为 413 条（breaking change，

@@ -33,7 +33,7 @@ from tortoise.exceptions import DoesNotExist
 
 from aur_metadata.config import AppConfig, SchedulerConfig
 from aur_metadata.models import Package
-from aur_metadata.services.package_service import PackageService
+from aur_metadata.services.package_service import CollectFailedError, PackageService
 from aur_metadata.services.registry_loader import load_registry_from_db
 
 logger = logging.getLogger(__name__)
@@ -167,9 +167,13 @@ class ScheduleService:
 
         try:
             await self._svc.collect_version(pkg.name)
+        except CollectFailedError:
+            # 版本域失败：svc 已落 failed 审计行并发出告警，这里只记录，不重复告警
+            logger.warning("采集 %s 版本失败（已告警）", pkg.name)
         except Exception:
-            # 版本失败已由 svc 落 failed 审计行；此处仅兜底记录意外异常
+            # 审计之外的意外异常（如 DB 故障）同样交给告警通道，避免静默
             logger.exception("采集 %s 异常", pkg.name)
+            await self._svc.emit_failure_alert(pkg.name, "采集异常（见服务日志）")
 
     async def reload(self) -> list[str]:
         """重新从 DB 加载包配置并同步调度：重建 registry + schedule。

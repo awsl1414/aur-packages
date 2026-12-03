@@ -14,6 +14,7 @@ ENV UV_LINK_MODE=copy
 # （所有成员的 pyproject 都属于 workspace 定义，缺一会导致 --locked 校验失败）
 COPY pyproject.toml uv.lock ./
 COPY projects/aur-auto-update/pyproject.toml projects/aur-auto-update/pyproject.toml
+COPY projects/aur-notify/ projects/aur-notify/
 COPY projects/aur-metadata/ projects/aur-metadata/
 
 # --no-editable：产物自包含，运行时镜像无需携带源码

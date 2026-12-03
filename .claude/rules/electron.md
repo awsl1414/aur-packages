@@ -4,25 +4,20 @@ paths:
 ---
 # Electron 应用打包
 
-完整规范见 `docs/electron-packaging.md`，**该文档为唯一来源**，此处只列必须记住的判定顺序。
+完整规范见 `docs/electron-packaging.md`，**该文档为唯一来源**，此处只列必须记住的要点。
 
-## 打包前先判定
+## 一律捆绑上游运行时
 
-```bash
-uv run --package aur-auto-update aur-auto-update --inspect-electron packages/<pkgname>/PKGBUILD
-```
+本仓库**不**把 Electron 包改成依赖系统 `electronNN`。完整分发装 `/opt/<AppName>/`，
+`chmod 4755 chrome-sandbox`。理由与代价见 `docs/electron-packaging.md`「为什么不替换成系统 Electron」。
 
-输出结论为 `system` 或 `bundle`，按结论选择布局：
+## 捆绑方案的要点
 
-- `system` → 应用代码装 `/usr/lib/<pkgname>/`，`depends` 含 `electronNN`，启动器 `exec /usr/bin/electronNN`
-- `bundle` → 完整分发装 `/opt/<AppName>/`，`chmod 4755 chrome-sandbox`
+1. 完整分发装 `/opt/<AppName>/`，目录名大小写与上游一致（如 `Orca`、`ZCode`）
+2. `chrome-sandbox` 稳定发布用无条件 `chmod 4755`；结构易变的上游用 `if [[ -f ... ]]` 判断并 `warning`
+3. 按 `CARCH` 剔除无关平台的预编译产物（`orcad-template/targets`、`ripgrep`、koffi 的 musl 目录等）；
+   无法判断用途的目录保留
+4. 依赖用 `ldd` + `namcap` 实测，不从框架推断；`options=('!strip' '!debug')` 必须同时存在
+5. `.desktop` 的 `Exec=` 指向 `/usr/bin/` 的实际启动器；`StartupWMClass` 用 `xprop WM_CLASS` 实测
 
-## 判定要点
-
-1. 上游主版本与 Arch 官方 `electronNN` **必须一致**；对不上就用捆绑方案，不要依赖 AUR 的 `electron*-bin`
-2. 原生模块出现 `node_module_register` / `node_register_module_v1`（非 N-API）时**不得**替换 Electron
-3. 上游自带 `electron-updater` + `app-update.yml` 时不替换（自更新会拉回完整运行时）
-4. 上游要求 `ELECTRON_RUN_AS_NODE=1` 只影响启动器写法（见官方 `code.sh`），**不改变** system/bundle 结论
-
-其余细节（SUID 三种处理、跨平台产物剪裁、依赖声明、桌面集成、失败模式表）以
-`docs/electron-packaging.md` 为准。
+其余细节（依赖声明、桌面集成、失败模式表）以 `docs/electron-packaging.md` 为准。

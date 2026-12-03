@@ -3,6 +3,7 @@
 import logging
 import re
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import (
@@ -55,6 +56,41 @@ class ApiSettings(BaseModel):
     base_url: str
 
 
+class NotificationChannelSettings(BaseModel):
+    """一个告警渠道实例。
+
+    ``type`` 对应 ``aur-notify`` 渠道注册表里的类型（如 ``email`` / ``bark``），
+    ``options`` 原样交给该渠道的工厂；字段名随渠道而定，由共享库校验必填项。
+    敏感字段（密码、设备标识）可用环境变量 ``AUR_NOTIFY_<TYPE>_<FIELD>`` 覆盖。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: str
+    options: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("type")
+    @classmethod
+    def _check_type_non_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("notifications.type 不可为空")
+        return value.strip()
+
+
+class NotificationsSettings(BaseModel):
+    """告警配置；整段缺省即不投递。
+
+    ``cooldown_seconds`` 为同一来源同一条错误的最小投递间隔。更新工具一次运行
+    最多发一条汇总，常驻服务需要靠它避免告警风暴。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    cooldown_seconds: float = Field(default=1800.0, ge=0)
+    channels: list[NotificationChannelSettings] = Field(default_factory=list)
+
+
 class Settings(BaseModel):
     """全局配置"""
 
@@ -63,6 +99,7 @@ class Settings(BaseModel):
     hash_algorithm: str = HashAlgorithmEnum.B2.value
     api: ApiSettings
     download: DownloadSettings = Field(default_factory=DownloadSettings)
+    notifications: NotificationsSettings = Field(default_factory=NotificationsSettings)
     # 忽略 SSL 证书校验错误（自签名/过期证书的 metadata API 或上游下载源），
     # 同时作用于 httpx 客户端与 aria2c 下载。仅建议在受控环境中开启
     ignore_ssl_errors: bool = False

@@ -12,6 +12,7 @@ RPC，如 QQ GetSign），失败降级不影响响应。
 import asyncio
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -32,6 +33,14 @@ class PackageNotFoundError(KeyError):
 
 class CollectThrottledError(Exception):
     """包采集触发节流（两次采集间隔小于 min_collect_interval_seconds）"""
+
+
+class CollectFailedError(RuntimeError):
+    """版本域采集失败（已落 failed 审计行并发出告警）。
+
+    继承 RuntimeError 以保持 refresh 路由的 502 映射；调度器据此区分「已告警的
+    版本失败」与真正的意外异常，避免同一次失败告警两次。
+    """
 
 
 class DataNotReadyError(Exception):
@@ -62,10 +71,15 @@ class PackageService:
         fetcher: Fetcher,
         registry: PackageRegistry,
         min_collect_interval_seconds: int = 0,
+        *,
+        failure_alert: Callable[[str, str], Awaitable[None]] | None = None,
     ) -> None:
         self.fetcher = fetcher
         self.registry = registry
         self._min_collect_interval = min_collect_interval_seconds
+        # 失败告警回调：参数为 (包名, 错误描述)。由 lifespan 注入 notifier；
+        # 告警是副作用，异常在此吞掉，不影响采集判定与落库。
+        self._failure_alert = failure_alert
         # per-package 采集锁：保证同包不重入（QQ 签名 / 安装包头部下载较慢）
         self._locks: dict[str, asyncio.Lock] = {}
         # per-package 上次采集完成时间（仅内存，重启重置；节流共用）
@@ -201,8 +215,9 @@ class PackageService:
     async def _collect_version_locked(self, name: str) -> PackageInfo:
         """实际采集逻辑（调用方已持 per-package 锁）。
 
-        版本域失败（已落 failed 审计行）抛 RuntimeError：refresh 路径据此转 502，
-        定时路径自行吞掉。成功后回读 DB 返回最新快照。
+        版本域失败（已落 failed 审计行并已告警）抛 ``CollectFailedError``：
+        refresh 路径据此转 502，定时路径按类型跳过重复告警。成功后回读 DB
+        返回最新快照。
         """
         entry: PackageEntry | None = self.registry.get(name)
         if entry is None:
@@ -214,7 +229,7 @@ class PackageService:
         snapshot: _VersionSnapshot | None = await self._collect_from_source(pkg, entry)
         self._last_collected[name] = _utcnow()
         if snapshot is None:
-            raise RuntimeError(f"采集 {name} 版本失败")
+            raise CollectFailedError(f"采集 {name} 版本失败")
 
         info: PackageInfo | None = await self._read_info(name, entry)
         if info is not None:
@@ -434,7 +449,11 @@ class PackageService:
             )
 
     async def persist_version_failure(self, pkg: Package, error: str) -> None:
-        """记录版本抓取失败审计行。落库异常被吞只记日志，避免逃逸到调度器"""
+        """记录版本抓取失败审计行，并触发失败告警。
+
+        落库异常被吞只记日志，避免逃逸到调度器；告警同理——告警失败不得改变
+        采集判定，也不得掩盖审计行。
+        """
         try:
             await PackageVersion.create(
                 package=pkg, version=None, urls=None, status="failed", error=error
@@ -443,3 +462,17 @@ class PackageService:
             logger.exception("记录版本失败落库异常：%s", pkg.name)
             return
         logger.warning("采集 %s 版本失败已记录：%s", pkg.name, error)
+        await self.emit_failure_alert(pkg.name, error)
+
+    async def emit_failure_alert(self, package_name: str, error: object) -> None:
+        """把一次失败交给告警回调。
+
+        审计行之外的失败（如调度器里逃逸的 DB 异常）也走这里，保证告警只有
+        一个出口。未注入回调或回调异常均只记日志——告警不得改变采集判定。
+        """
+        if self._failure_alert is None:
+            return
+        try:
+            await self._failure_alert(package_name, str(error))
+        except Exception:
+            logger.exception("投递 %s 的失败告警时异常", package_name)

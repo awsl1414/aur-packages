@@ -111,7 +111,7 @@ AppImage 包几乎捆绑所有依赖，`depends` 只需列出**未捆绑的系�
 depends=('fontconfig' 'freetype2' 'hicolor-icon-theme')
 ```
 
-Electron 包的系统库声明另见 [electron-packaging.md](electron-packaging.md)「依赖声明」，
+Electron 包的依赖声明另见 [electron-packaging.md](electron-packaging.md)「依赖声明」，
 本文档只保留通用的分析步骤。
 
 ### 运行时加载依赖 [推荐实践]
@@ -403,7 +403,7 @@ source_x86_64=("https://cdn.example.com/4.0.0/app-4.0.0.deb")
 
 ## Electron 直装（tarball）
 
-Electron 应用使用系统 Electron 还是捆绑上游运行时、`chrome-sandbox` 的 SUID 处理、
+Electron 应用捆绑上游运行时的目录布局、`chrome-sandbox` 的 SUID 处理、
 跨平台产物剪裁、依赖声明与桌面集成，全部以
 [electron-packaging.md](electron-packaging.md) 为唯一来源，本文档不重复。
 

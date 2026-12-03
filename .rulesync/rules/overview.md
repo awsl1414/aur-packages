@@ -15,6 +15,7 @@ uv workspace monorepo：AUR 包元数据服务 + 自动更新工具 + PKGBUILD �
 | ---- | ---- | ---- |
 | `projects/aur-auto-update` | AUR 包自动更新工具，消费 aur-metadata 的 API 更新 `packages/` 下 PKGBUILD | `aur_auto_update.cli:main` → `aur-auto-update` |
 | `projects/aur-metadata` | 包元数据服务（FastAPI + Tortoise ORM/SQLite + APScheduler），追踪上游版本与下载链接 | `aur_metadata.cli:main` → `aur-metadata` |
+| `projects/aur-notify` | 故障告警共享库：渠道按 `type` 注册，新增渠道不改调用方 | 库，无入口 |
 
 非 Python 资产在仓库根：`packages/`（AUR PKGBUILD 与本地源文件）、`config.yaml`（updater 配置）、
 `docs/`（打包规范、已知问题、添加新包流程）、`structure/`（上游包结构快照）。

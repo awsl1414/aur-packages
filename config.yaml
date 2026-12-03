@@ -26,6 +26,34 @@ settings:
   # 同时作用于 httpx 客户端与 aria2c 下载。仅建议在受控环境中开启
   ignore_ssl_errors: false
 
+  # 失败告警（可选）。未配置时不投递，行为与未接入前一致。
+  #
+  # 渠道按 type 分派，新增渠道类型只需在 aur-notify 注册，本文件无需改代码。
+  # 任一字段都可用环境变量覆盖，命名 AUR_NOTIFY_<TYPE>_<FIELD>（大写），优先于
+  # 本文件；密码、device_key 等凭证建议只放环境变量或 CI secrets，不入库。
+  #
+  # 更新工具一次运行最多发一条汇总告警，cooldown_seconds 对它无意义。
+  notifications:
+    enabled: false
+    channels: []
+    # 示例：
+    # channels:
+    #   - type: email
+    #     options:
+    #       host: smtp.example.com
+    #       port: 465
+    #       use_ssl: true
+    #       sender: bot@example.com
+    #       recipients: [you@example.com]
+    #       username: bot@example.com
+    #       password: ""            # 用 AUR_NOTIFY_EMAIL_PASSWORD 注入
+    #   - type: bark
+    #     options:
+    #       device_key: ""          # 用 AUR_NOTIFY_BARK_DEVICE_KEY 注入
+    #       group: aur-packages
+    #       ttl: 86400
+    #       # server: https://bark.example.com   # 自建实例
+
 # 包配置
 # name: metadata 中注册的包名（用于拼接 API 查询 URL）
 packages:

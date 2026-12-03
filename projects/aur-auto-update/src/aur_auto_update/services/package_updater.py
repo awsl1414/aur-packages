@@ -13,6 +13,7 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -33,6 +34,16 @@ from aur_auto_update.utils.version_utils import compare_versions
 logger = logging.getLogger(__name__)
 
 
+@dataclass
+class _RunState:
+    """一次运行内累积的失败原因，按包名去重保留首个原因"""
+
+    failures: dict[str, str] = field(default_factory=dict)
+
+    def record(self, package_name: str, reason: str) -> None:
+        self.failures.setdefault(package_name, reason)
+
+
 @dataclass(frozen=True)
 class UpdateSummary:
     """一轮更新的结果汇总，供 CLI 决定退出码。
@@ -44,6 +55,8 @@ class UpdateSummary:
     success: int
     total: int
     invalid: list[str] = field(default_factory=list)
+    # 失败包 → 原因。告警据此给出可操作的内容；成功路径不写。
+    failures: dict[str, str] = field(default_factory=dict)
 
     @property
     def failed(self) -> bool:
@@ -276,9 +289,22 @@ class PackageUpdater:
         return checksums, True
 
     async def update_package(
-        self, package_name: str, package_config: PackageConfig
+        self,
+        package_name: str,
+        package_config: PackageConfig,
+        *,
+        failure_sink: Callable[[str], None] | None = None,
     ) -> bool:
-        """更新单个包"""
+        """更新单个包。
+
+        ``failure_sink`` 接收失败原因，供告警汇总使用；不传则只返回布尔值。
+        """
+
+        def fail(reason: str) -> bool:
+            if failure_sink is not None:
+                failure_sink(reason)
+            return False
+
         logger.info("开始更新包: %s", package_name)
 
         try:
@@ -299,7 +325,7 @@ class PackageUpdater:
             parsed = await self.version_provider.fetch(package_config, fetch_url)
             if parsed is None:
                 logger.error("  无法获取版本信息")
-                return False
+                return fail("无法获取版本信息（metadata API 与 GitHub 回退均失败）")
 
             # 2. 解析版本信息（provider 已返回结构化结果）
             logger.info("  2. 解析版本信息...")
@@ -312,7 +338,7 @@ class PackageUpdater:
 
             if not pkgbuild_path.exists():
                 logger.error("  PKGBUILD文件不存在: %s", pkgbuild_path)
-                return False
+                return fail(f"PKGBUILD 不存在: {package_config.pkgbuild}")
 
             editor = PKGBUILDEditor(pkgbuild_path)
             current_version = editor.get_pkgver()
@@ -326,7 +352,7 @@ class PackageUpdater:
 
             if version_comparison <= 0:
                 # 当前版本 >= 新版本，仅验证哈希
-                return await self._handle_version_not_newer(
+                ok = await self._handle_version_not_newer(
                     package_name,
                     new_version,
                     current_version,
@@ -336,9 +362,10 @@ class PackageUpdater:
                     supported_archs,
                     hash_algorithm,
                 )
+                return ok or fail("版本未前进时校验失败（见日志）")
 
             # 版本更新流程
-            return await self._handle_version_update(
+            ok = await self._handle_version_update(
                 package_name,
                 new_version,
                 editor,
@@ -347,10 +374,11 @@ class PackageUpdater:
                 package_config,
                 hash_algorithm,
             )
+            return ok or fail("下载安装包或计算校验和失败（版本未写入）")
 
-        except Exception:
+        except Exception as exc:
             logger.exception("更新包 %s 时发生异常", package_name)
-            return False
+            return fail(f"更新异常: {exc}")
 
     async def _update_vcs_package(
         self,
@@ -615,8 +643,9 @@ class PackageUpdater:
             logger.info("\n没有可更新的包")
             return UpdateSummary(0, 0)
 
-        success_count, total_count = await self._run_updates(valid_packages)
-        return UpdateSummary(success_count, total_count)
+        state = _RunState()
+        success_count, total_count = await self._run_updates(valid_packages, state)
+        return UpdateSummary(success_count, total_count, failures=state.failures)
 
     def _is_package_updatable(
         self, package_name: str, package_config: PackageConfig
@@ -640,7 +669,9 @@ class PackageUpdater:
         return True, None
 
     async def _run_updates(
-        self, valid_packages: dict[str, PackageConfig]
+        self,
+        valid_packages: dict[str, PackageConfig],
+        state: _RunState | None = None,
     ) -> tuple[int, int]:
         """并行更新 valid_packages 中的包，返回 (成功数, 总数)。
 
@@ -648,9 +679,16 @@ class PackageUpdater:
         TaskGroup 的只剩取消等 ``BaseException``——由其保证取消语义正确传播并
         连带取消兄弟任务，而不是像 ``gather(return_exceptions=True)`` 那样吞掉。
         """
+        run_state = state if state is not None else _RunState()
         async with asyncio.TaskGroup() as tg:
             tasks: list[asyncio.Task[bool]] = [
-                tg.create_task(self.update_package(name, config))
+                tg.create_task(
+                    self.update_package(
+                        name,
+                        config,
+                        failure_sink=partial(run_state.record, name),
+                    )
+                )
                 for name, config in valid_packages.items()
             ]
         success_count = sum(1 for task in tasks if task.result() is True)
@@ -701,8 +739,11 @@ class PackageUpdater:
         # 并行更新包
         logger.info("开始更新 %d 个包...", len(valid_packages))
 
-        success_count, total_count = await self._run_updates(valid_packages)
-        return UpdateSummary(success_count, total_count, invalid_packages)
+        state = _RunState()
+        success_count, total_count = await self._run_updates(valid_packages, state)
+        return UpdateSummary(
+            success_count, total_count, invalid_packages, failures=state.failures
+        )
 
     def list_available_packages(self) -> None:
         """列出所有可用的包"""

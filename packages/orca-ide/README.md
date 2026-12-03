@@ -12,8 +12,9 @@ paru -S orca-ide
 与 AUR 上同一上游的 `orca-ide-bin`、`onorca-bin`、`stably-orca`、`stably-orca-bin`、
 `stably-orca-git` 互斥，安装时会自动替换。
 
-依赖独立安装的 `electron45`。没有官方包时，AUR 的 `electron45-bin` 可以满足该依赖；
-已安装的 AUR 提供者不会仅因官方仓库收录同名包而自动迁移。
+完整分发装在 `/opt/Orca`，自带上游 Electron 运行时，不依赖系统的 `electron*` 包。
+本包按主机架构剔除无关平台的预编译产物（`orcad-template/targets`、`ripgrep`、
+koffi 的 musl 目录）。
 
 ## 使用
 
@@ -30,8 +31,8 @@ orca-ide agent-context        # 打印可供 agent 使用的命令清单
 
 `~/.config/orca`：项目、会话、GitHub 凭据与终端历史。
 
-请通过包管理器升级，不使用应用内安装器。该包不参加定时发布：每次上游升级都要核对
-Electron 主版本、原生模块和 GUI/CLI 启动契约，再发布新配方。
+请通过包管理器升级。上游自带的应用内更新器会拉取完整运行时并覆盖 `/opt/Orca`，
+与包管理器的文件归属冲突；升级请用 `paru -Syu`，不要使用应用内安装器。
 
 ## Feedback
 

@@ -41,3 +41,32 @@ min_collect_interval_seconds = 300
 # 服务启动时是否立即采集一次（仅 interval 模式）。开启可让重启后尽快补齐
 # 停机期间的版本变化，避免长时间返回旧快照；采集已是轻量 HTTP 请求
 run_on_startup = true
+
+# 失败告警（可选）。未配置时不投递，行为与未接入前一致。
+# 渠道按 type 分派，新增渠道类型只需在 aur-notify 注册，本文件无需改代码。
+# 任一选项都可用环境变量覆盖，命名 AUR_NOTIFY_<TYPE>_<FIELD>（大写），优先于本文件；
+# 密码、device_key 等凭证建议只放环境变量或部署侧 secrets，不入库。
+#
+# [notifications]
+# enabled = true
+# # 同一包的同一条错误在窗口内只投递一次（常驻服务防止刷屏）
+# cooldown_seconds = 1800
+#
+# [[notifications.channels]]
+# type = "email"
+# [notifications.channels.options]
+# host = "smtp.example.com"
+# port = 465
+# use_ssl = true
+# sender = "bot@example.com"
+# recipients = ["you@example.com"]
+# username = "bot@example.com"
+# # password 用 AUR_NOTIFY_EMAIL_PASSWORD 注入
+#
+# [[notifications.channels]]
+# type = "bark"
+# [notifications.channels.options]
+# # device_key 用 AUR_NOTIFY_BARK_DEVICE_KEY 注入
+# group = "aur-metadata"
+# ttl = 86400
+# # server = "https://bark.example.com"   # 自建实例

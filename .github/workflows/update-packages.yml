@@ -47,6 +47,10 @@ jobs:
           # GitHub 来源包在 metadata 不可用时回退到 api.github.com；
           # 匿名仅 60 次/时，三个包同时回退就可能耗尽，注入 token 提到 5000 次/时
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 失败告警凭证。未配置 secret 时值为空，notifications 关闭，行为不变。
+          # 渠道类型与字段在 config.yaml 的 settings.notifications 里声明。
+          AUR_NOTIFY_EMAIL_PASSWORD: ${{ secrets.AUR_NOTIFY_EMAIL_PASSWORD }}
+          AUR_NOTIFY_BARK_DEVICE_KEY: ${{ secrets.AUR_NOTIFY_BARK_DEVICE_KEY }}
         run: |
           uv sync --package aur-auto-update
           uv run --package aur-auto-update aur-auto-update

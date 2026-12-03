@@ -1,0 +1,22 @@
+"""把 updater 的配置转成共享告警库的渠道配置。
+
+配置解析留在本模块：config.py 不依赖 aur-notify，保持配置层只看自己的数据结构；
+渠道类型与字段由共享库在构造时校验。
+"""
+
+from aur_auto_update.config import NotificationsSettings
+from aur_notify import ChannelConfig, Notifier, build_channels
+from aur_notify import build_notifier as _build_notifier
+
+
+def build_notifier(settings: NotificationsSettings) -> Notifier:
+    """按配置构造告警投递器；未启用或无渠道时返回空投递器（``enabled`` 为假）。
+
+    更新工具是一次性运行，节流对它没有意义，故固定关闭。
+    """
+    if not settings.enabled:
+        return _build_notifier([])
+    channels = build_channels(
+        [ChannelConfig(type=item.type, options=item.options) for item in settings.channels]
+    )
+    return _build_notifier(channels)

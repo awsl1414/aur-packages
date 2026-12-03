@@ -155,3 +155,25 @@ uv run pytest       # 运行测试（本成员目录内）
 落库，全程不触网。新增或修改包后须在 `_SOURCES` 补一项夹具，否则
 `test_every_package_has_offline_coverage` 失败。夹具优先用真实抓取的响应，不用手写
 占位数据。
+
+## 失败告警
+
+`configs/config.toml` 的 `[notifications]` 段配置渠道后，采集失败会在落 `failed`
+审计行之后推送一条告警。未配置时行为不变。同一包的同一条错误在 `cooldown_seconds`
+内只发一次，避免连续失败刷屏。
+
+```toml
+[notifications]
+enabled = true
+cooldown_seconds = 1800
+
+[[notifications.channels]]
+type = "bark"
+[notifications.channels.options]
+group = "aur-metadata"
+# device_key 用 AUR_NOTIFY_BARK_DEVICE_KEY 注入
+```
+
+凭证命名 `AUR_NOTIFY_<TYPE>_<FIELD>`，环境变量优先于配置文件。容器部署时通过
+`-e` / compose 的 `environment` 注入，不要把密码写进镜像或仓库。渠道实现与新增
+方式见 `projects/aur-notify/README.md`。

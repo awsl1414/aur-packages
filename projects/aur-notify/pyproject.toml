@@ -1,0 +1,25 @@
+# 故障告警的共享库：两个应用共用渠道实现与投递语义，
+# 渠道通过 type 注册表扩展，新增渠道不需要修改使用方。
+[project]
+name = "aur-notify"
+version = "0.1.0"
+description = "Failure alerting channels shared by the aur-packages applications"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "httpx>=0.28.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "pytest-asyncio>=1.3.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

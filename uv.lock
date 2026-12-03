@@ -10,6 +10,7 @@ resolution-markers = [
 members = [
     "aur-auto-update",
     "aur-metadata",
+    "aur-notify",
     "aur-packages",
 ]
 
@@ -122,6 +123,7 @@ source = { editable = "projects/aur-metadata" }
 dependencies = [
     { name = "aiosqlite" },
     { name = "apscheduler" },
+    { name = "aur-notify" },
     { name = "fastapi", extra = ["standard"] },
     { name = "httpx" },
     { name = "jmespath" },
@@ -140,6 +142,7 @@ dev = [
 requires-dist = [
     { name = "aiosqlite", specifier = ">=0.22.1" },
     { name = "apscheduler", specifier = ">=4.0.0a6" },
+    { name = "aur-notify", editable = "projects/aur-notify" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.139.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "jmespath", specifier = ">=1.0" },
@@ -147,6 +150,29 @@ requires-dist = [
     { name = "tortoise-orm", specifier = ">=1.1.7" },
     { name = "zstandard", specifier = ">=0.25.0" },
 ]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=9.0.2" },
+    { name = "pytest-asyncio", specifier = ">=1.3.0" },
+]
+
+[[package]]
+name = "aur-notify"
+version = "0.1.0"
+source = { editable = "projects/aur-notify" }
+dependencies = [
+    { name = "httpx" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "httpx", specifier = ">=0.28.1" }]
 
 [package.metadata.requires-dev]
 dev = [

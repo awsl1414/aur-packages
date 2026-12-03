@@ -88,3 +88,19 @@ Arch 把启动器装到 `/usr/bin/` 时该推导得到 `/usr`，运行时找不�
 
 **处理**：用 `xprop -root _NET_CLIENT_LIST` 枚举全部顶层窗口，再逐个 `xprop -id <win> WM_CLASS _NET_WM_NAME`。
 Wayland 原生窗口不在 X 列表里，验证时用 `--ozone-platform=x11` 强制走 XWayland。
+
+### 配置了告警却收不到
+
+按顺序排查：
+
+1. **配置是否生效**：`notifications.enabled` 为 `false` 或渠道列表为空时不投递；
+   `aur-auto-update --list` 能确认配置能被加载。
+2. **渠道是否被跳过**：启动/运行日志里出现「未知的告警渠道类型」或「配置不完整，
+   已跳过」，说明 `type` 拼错或必填字段缺失（email 需 host/sender/recipients，
+   bark 需 device_key）。
+3. **凭证是否读到**：环境变量名是 `AUR_NOTIFY_<TYPE>_<FIELD>`，只覆盖配置里已出现的
+   字段——配置里没写 `password` 时，`AUR_NOTIFY_EMAIL_PASSWORD` 不会被采纳。
+4. **是否被节流**：metadata 有 `cooldown_seconds`，同包同错误在窗口内只发一次；
+   日志里「告警已抑制」即此情况。
+5. **投递是否失败**：日志里的「告警渠道 … 投递失败」给出渠道返回的错误；Bark 返回
+   非 2xx 会走这一条。告警失败不影响主流程，因此不会改变退出码。

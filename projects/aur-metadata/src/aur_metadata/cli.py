@@ -23,6 +23,7 @@ from aur_metadata.fetcher import Fetcher
 from aur_metadata.parsers.base import PackageFileVersionParser
 from aur_metadata.parsers.registry import get_parser
 from aur_metadata.response import register_exception_handlers
+from aur_metadata.services.notifications import FailureAlertDispatcher, build_notifier
 from aur_metadata.services.package_seeder import sync_packages_from_config
 from aur_metadata.services.package_service import PackageService
 from aur_metadata.services.registry_loader import load_registry_from_db
@@ -60,6 +61,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
         # follow_redirects：GitHub release 等 CDN 会 302 到带签名的临时下载链接，
         # 不跟随则流式下载在重定向处直接失败
+        # 告警是可选副作用：未配置渠道时 dispatcher.enabled 为假，一切照旧
+        dispatcher = FailureAlertDispatcher(build_notifier(config.notifications))
+        app.state.alert_dispatcher = dispatcher
+
         async with httpx.AsyncClient(
             timeout=config.http.default_timeout, follow_redirects=True
         ) as client:
@@ -68,6 +73,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
                 fetcher,
                 registry,
                 min_collect_interval_seconds=config.scheduler.min_collect_interval_seconds,
+                failure_alert=dispatcher.notify,
             )
             app.state.package_service = package_service
 
@@ -84,6 +90,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             else:
                 app.state.schedule_service = None
                 yield
+        # 在 http client 关闭前等在途告警投递结束，避免静默丢弃
+        await dispatcher.aclose()
     finally:
         # 覆盖配置同步/加载等早期失败路径，确保连接不随异常泄漏
         await close_db()

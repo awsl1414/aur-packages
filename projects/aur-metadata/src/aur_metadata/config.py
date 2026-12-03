@@ -2,7 +2,7 @@
 
 import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -106,6 +106,27 @@ class SchedulerConfig:
 
 
 @dataclass(frozen=True)
+class NotificationChannelConfig:
+    """一个告警渠道实例：``type`` 对应 aur-notify 注册表里的类型。"""
+
+    type: str
+    options: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class NotificationsConfig:
+    """告警配置。渠道列表为空即不投递，行为与未接入前一致。
+
+    ``cooldown_seconds`` 是同一来源同一条错误的最小投递间隔；常驻服务靠它
+    避免采集连续失败时刷屏。
+    """
+
+    enabled: bool
+    cooldown_seconds: float
+    channels: tuple[NotificationChannelConfig, ...]
+
+
+@dataclass(frozen=True)
 class PackageConfig:
     """单个包的采集配置（packages.toml 的 ``[[packages]]`` 项）。
 
@@ -140,6 +161,35 @@ class AppConfig:
     database: DatabaseConfig
     github: GithubConfig
     scheduler: SchedulerConfig
+    # 可选：未配置时不投递，默认值由 NotificationsConfig 的默认实例给出
+    notifications: NotificationsConfig = field(
+        default_factory=lambda: NotificationsConfig(
+            enabled=False, cooldown_seconds=0.0, channels=()
+        )
+    )
+
+
+def _parse_notifications(data: dict[str, Any]) -> NotificationsConfig:
+    """解析 ``[notifications]`` 段；缺省即关闭。
+
+    渠道选项原样保留为 dict，由共享库在构造时校验必填字段——本模块不认识
+    具体渠道，新增渠道类型不需要改这里。
+    """
+    section = data.get("notifications")
+    if not section:
+        return NotificationsConfig(enabled=False, cooldown_seconds=0.0, channels=())
+    channels = tuple(
+        NotificationChannelConfig(
+            type=str(item["type"]),
+            options=dict(item.get("options") or {}),
+        )
+        for item in section.get("channels", [])
+    )
+    return NotificationsConfig(
+        enabled=bool(section.get("enabled", True)),
+        cooldown_seconds=float(section.get("cooldown_seconds", 1800.0)),
+        channels=channels,
+    )
 
 
 def load_config(path: Path | str | None = None) -> AppConfig:
@@ -207,6 +257,7 @@ def load_config(path: Path | str | None = None) -> AppConfig:
             ),
             run_on_startup=bool(scheduler_data["run_on_startup"]),
         ),
+        notifications=_parse_notifications(data),
     )
 
 
