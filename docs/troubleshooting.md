@@ -42,6 +42,29 @@ export LD_PRELOAD="/usr/lib/libsystemd.so.0${LD_PRELOAD:+:$LD_PRELOAD}"
 
 ---
 
+## 青简（qingjian-fcitx5-bin）
+
+### 设置程序界面全是豆腐块，或直接退出
+
+`qingjian-settings` 用自己带的渲染引擎（bamboo-slip + cosmic-text）画界面，**不读 fontconfig**，
+只在编译期写死的路径清单里找字体（`crates/bamboo-slip/src/fonts/linux.rs`）。清单里能命中 Arch 的只有：
+
+| 用途 | 清单中的路径 | 提供者 |
+| --- | --- | --- |
+| 界面字体 | `/usr/share/fonts/noto/NotoSans-Regular.ttf` | `noto-fonts` |
+| 中文 | `/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc` | `noto-fonts-cjk` |
+| emoji | `/usr/share/fonts/noto/NotoColorEmoji.ttf` | `noto-fonts-emoji` |
+
+因此 MiSans、思源黑体、文泉驿这些都没用——装在别的目录里，引擎看不到。缺中文时界面全是
+豆腐块，下拉里的「简体中文 / 繁體中文 / 日本語 / 한국어」也一起消失（它们也是中文渲染）；
+缺界面字体会直接 `Error: Render(NoUiFont {...})` 退出，连窗口都没有。
+
+**处理**：`depends` 里声明 `noto-fonts` 与 `noto-fonts-cjk`，`optdepends` 里给 `noto-fonts-emoji`。
+排查用 `RUST_LOG=bamboo_slip=debug qingjian-settings`，看 `字体库就绪 faces=N`：正常是 4，
+只有 3 就说明 CJK 字体没加载上。`qingjian-settings --png <目录>` 可把各页渲染成 PNG 离线核对。
+
+---
+
 ## 通用
 
 ### 修改本地源文件后 hash 不匹配

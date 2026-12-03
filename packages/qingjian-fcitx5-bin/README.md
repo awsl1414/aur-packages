@@ -14,6 +14,9 @@ systemctl --user enable --now qingjian-server.service
 装完重启 Fcitx5，在配置工具里取消「仅显示当前语言」后添加「青简」。设置程序在应用菜单里
 （「青简设置」），或直接运行 `qingjian-settings`。
 
+设置程序自带渲染引擎，中文与界面字体来自本包的强依赖 `noto-fonts-cjk`、`noto-fonts`；
+想让它显示候选里的 emoji，再装 `noto-fonts-emoji`（可选依赖）。
+
 `qingjian-server.service` 是用户级单元，不默认启用：登录界面这类会话不需要输入法引擎，
 由用户按需启用（`loginctl enable-linger` 可选，用于未登录时保持运行）。升级后需重启该服务。
 
@@ -26,6 +29,9 @@ AUR 上已有他人维护的 `fcitx5-qingjian-bin`、`fcitx5-qingjian-git`，与
 ## 打包说明
 
 - 只打 x86_64：上游仅发布 `x86_64` 的 Linux 构建
+- 强依赖 `noto-fonts` 与 `noto-fonts-cjk`：设置程序自带的渲染引擎不读 fontconfig，
+  只认上游写死的字体路径；缺中文时整个界面是豆腐块，缺界面字体会直接退出。
+  详见仓库 `docs/troubleshooting.md` 的「设置程序界面全是豆腐块」一节
 - 随包词库与模型约 237 MB，构建时由上游 `tools/release/dicts-fetch.py` /
   `models-fetch.py` 按锁文件核对 tarball 内的下载缓存后解开；缓存命中时离线，
   缺失或哈希不符时会回退 gitee/github 镜像下载

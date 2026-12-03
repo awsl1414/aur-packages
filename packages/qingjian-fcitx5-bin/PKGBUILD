@@ -3,7 +3,7 @@
 _ghurl="https://github.com/qingjian-team/qingjian"
 pkgname=qingjian-fcitx5-bin
 pkgver=0.4.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Offline pinyin input method: local sentence model, wubi and auxiliary codes (Fcitx5 frontend)"
 arch=('x86_64')
 url="https://qingjian.app"
@@ -11,14 +11,23 @@ license=('GPL-3.0-or-later')
 # 上游安装脚本要求 python3 在构建期展开随包词库与模型
 makedepends=('python')
 # gcc-libs：lib/qingjian.so 的 NEEDED 含 libstdc++.so.6 / libgcc_s.so.1（ldd 实测）
-depends=('fcitx5' 'openssl-3' 'gcc-libs' 'glibc' 'hicolor-icon-theme')
+# 设置程序自己画界面（bamboo-slip / cosmic-text），不读 fontconfig，只按上游写死的
+# 路径清单找字体。清单里 Arch 可命中的界面字体只有 noto-fonts 的 NotoSans-Regular，
+# 中文只有 noto-fonts-cjk 的 NotoSansCJK-Regular——两头都缺时设置程序直接以
+# Render(NoUiFont) 退出，缺中文时整个界面是豆腐块（下拉里的语言名也一起消失）。
+# 字体由程序按绝对路径打开，不出现在 NEEDED 里，namcap 会报 "may not be needed"，
+# 属预期误报。
+depends=('fcitx5' 'openssl-3' 'gcc-libs' 'glibc' 'hicolor-icon-theme'
+         'noto-fonts' 'noto-fonts-cjk')
 # 设置程序的图形界面在运行时 dlopen X11 / Wayland 库，不出现在 NEEDED 中；
-# 无图形会话时它也不需要，故作为可选依赖
+# 无图形会话时它也不需要，故作为可选依赖。候选窗口的 emoji 同样按写死路径加载
+# （/usr/share/fonts/noto/NotoColorEmoji.ttf），缺了显示成方块
 optdepends=('libx11: X11 settings window'
             'libxcursor: X11 cursor themes'
             'libxi: X11 input device handling'
             'libxkbcommon-x11: X11 keyboard layout'
-            'wayland: Wayland settings window')
+            'wayland: Wayland settings window'
+            'noto-fonts-emoji: Emoji in the candidate window')
 # 虚拟名 fcitx5-qingjian 无对应的上游版本号可带
 provides=('fcitx5-qingjian')
 # AUR 上已有他人维护的 fcitx5-qingjian-bin / fcitx5-qingjian-git（同一上游、
