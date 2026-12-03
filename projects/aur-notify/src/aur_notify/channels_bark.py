@@ -57,17 +57,23 @@ class BarkChannel:
 
 
 def _factory(options: Mapping[str, Any]) -> BarkChannel | None:
+    """构造渠道；配置错误返回 None 并记日志，不让异常穿出。"""
     device_key = str(options.get("device_key") or options.get("device-key") or "").strip()
     if not device_key:
         return None
     ttl_value = options.get("ttl")
-    ttl = int(ttl_value) if ttl_value not in (None, "") else None
+    try:
+        ttl = int(ttl_value) if ttl_value not in (None, "") else None
+        timeout = float(options.get("timeout") or 10.0)
+    except (TypeError, ValueError):
+        logger.warning("bark 渠道的 ttl/timeout 不是合法数字，已跳过该渠道")
+        return None
     return BarkChannel(
         device_key=device_key,
         server=str(options.get("server") or DEFAULT_SERVER),
         group=str(options["group"]) if options.get("group") else None,
         ttl=ttl,
-        timeout=float(options.get("timeout") or 10.0),
+        timeout=timeout,
     )
 
 

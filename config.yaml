@@ -31,6 +31,10 @@ settings:
   # 渠道按 type 分派，新增渠道类型只需在 aur-notify 注册，本文件无需改代码。
   # 任一字段都可用环境变量覆盖，命名 AUR_NOTIFY_<TYPE>_<FIELD>（大写），优先于
   # 本文件；密码、device_key 等凭证建议只放环境变量或 CI secrets，不入库。
+  # 注意：只能覆盖**已出现**的字段——省略 password 键时 AUR_NOTIFY_EMAIL_PASSWORD
+  # 不会生效，需要留一个空值占位。
+  #
+  # CI 可用 AUR_NOTIFY_ENABLED / AUR_NOTIFY_CHANNELS 整段覆盖本段（后者是 JSON 数组）。
   #
   # 更新工具一次运行最多发一条汇总告警，cooldown_seconds 对它无意义。
   notifications:
@@ -161,7 +165,8 @@ packages:
     name: orca-ide
     pkgbuild: "packages/orca-ide/PKGBUILD"
     update_source_url: true
-    # 定时发布不构建软件包，无法核对新 deb 的 Electron ABI。
+    # 定时发布不构建软件包：剪裁依赖上游 targets/ripgrep/koffi 的目录形态，
+    # 上游改动会让剪裁路径静默失配，故不参与自动更新。
     enable: false
     arch:
       - x86_64

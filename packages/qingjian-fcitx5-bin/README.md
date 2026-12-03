@@ -27,9 +27,11 @@ AUR 上已有他人维护的 `fcitx5-qingjian-bin`、`fcitx5-qingjian-git`，与
 
 - 只打 x86_64：上游仅发布 `x86_64` 的 Linux 构建
 - 随包词库与模型约 237 MB，构建时由上游 `tools/release/dicts-fetch.py` /
-  `models-fetch.py` 按锁文件核对 tarball 内的下载缓存后解开，不联网
+  `models-fetch.py` 按锁文件核对 tarball 内的下载缓存后解开；缓存命中时离线，
+  缺失或哈希不符时会回退 gitee/github 镜像下载
 - 构建期 strip 后体积减少约 5 MB；上游二进制无 DWARF，故不开 debug 包
-- 上游 tarball 不含设置程序的 `.desktop` 与 systemd 单元（只在 deb 里有），由本包提供
+- 设置程序的 `.desktop` 装上游 tarball 内那份（`apps/settings/linux/`）；
+  systemd 用户服务 tarball 没有，由本包提供
 
 ## Feedback
 

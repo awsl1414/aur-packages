@@ -48,6 +48,10 @@ run_on_startup = true
 # 渠道按 type 分派，新增渠道类型只需在 aur-notify 注册，本文件无需改代码。
 # 任一选项都可用环境变量覆盖，命名 AUR_NOTIFY_<TYPE>_<FIELD>（大写），优先于本文件；
 # 密码、device_key 等凭证建议只放环境变量或部署侧 secrets，不入库。
+# 注意：只能覆盖**已出现**的字段——省略 password 键时 AUR_NOTIFY_EMAIL_PASSWORD
+# 不会生效，需要留一个空值占位。
+#
+# 部署侧可用 AUR_NOTIFY_ENABLED / AUR_NOTIFY_CHANNELS 整段覆盖本段（后者是 JSON 数组）。
 #
 # [notifications]
 # enabled = true

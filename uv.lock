@@ -92,6 +92,7 @@ name = "aur-auto-update"
 version = "0.1.0"
 source = { editable = "projects/aur-auto-update" }
 dependencies = [
+    { name = "aur-notify" },
     { name = "httpx", extra = ["socks"] },
     { name = "pydantic" },
     { name = "pyyaml" },
@@ -105,6 +106,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aur-notify", editable = "projects/aur-notify" },
     { name = "httpx", extras = ["socks"], specifier = ">=0.28.1" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pyyaml", specifier = ">=6.0.3" },

@@ -17,7 +17,13 @@ from apscheduler import AsyncScheduler
 from fastapi import FastAPI
 
 from aur_metadata.api.v1.router import api_router as v1_router
-from aur_metadata.config import AppConfig, PackageConfig, load_config, load_packages
+from aur_metadata.config import (
+    AppConfig,
+    NotificationsConfig,
+    PackageConfig,
+    load_config,
+    load_packages,
+)
 from aur_metadata.db import close_db, init_db
 from aur_metadata.fetcher import Fetcher
 from aur_metadata.parsers.base import PackageFileVersionParser
@@ -36,6 +42,9 @@ def _configure_logging() -> None:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         handlers=[logging.StreamHandler(sys.stdout)],
     )
+
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -61,8 +70,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
         # follow_redirects：GitHub release 等 CDN 会 302 到带签名的临时下载链接，
         # 不跟随则流式下载在重定向处直接失败
-        # 告警是可选副作用：未配置渠道时 dispatcher.enabled 为假，一切照旧
-        dispatcher = FailureAlertDispatcher(build_notifier(config.notifications))
+        # 告警是可选副作用：未配置渠道时 dispatcher.enabled 为假，一切照旧。
+        # 配置写错同样降级为「不告警」，不能让服务起不来。
+        try:
+            notifier = build_notifier(config.notifications)
+        except Exception:
+            logger.exception("构造告警渠道时异常，本次启动不启用告警")
+            notifier = build_notifier(NotificationsConfig(
+                enabled=False, cooldown_seconds=0.0, channels=()
+            ))
+        dispatcher = FailureAlertDispatcher(notifier)
         app.state.alert_dispatcher = dispatcher
 
         async with httpx.AsyncClient(
@@ -90,7 +107,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             else:
                 app.state.schedule_service = None
                 yield
-        # 在 http client 关闭前等在途告警投递结束，避免静默丢弃
+        # 等在途告警投递结束，避免进程退出时静默丢弃。
+        # 告警渠道各自建连接，不依赖上面的 httpx client。
         await dispatcher.aclose()
     finally:
         # 覆盖配置同步/加载等早期失败路径，确保连接不随异常泄漏

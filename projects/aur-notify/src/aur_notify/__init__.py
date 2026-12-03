@@ -7,7 +7,14 @@
 # 导入即注册内置渠道，使用方无需感知渠道实现所在模块
 import aur_notify.channels_bark as _channels_bark  # noqa: F401
 import aur_notify.channels_email as _channels_email  # noqa: F401
-from aur_notify.channels import Channel, ChannelConfig, build_channels, register
+from aur_notify.channels import (
+    Channel,
+    ChannelConfig,
+    build_channels,
+    channels_from_env,
+    env_enabled,
+    register,
+)
 from aur_notify.models import Alert, DeliveryResult
 from aur_notify.notifier import Notifier, build_notifier
 
@@ -19,5 +26,7 @@ __all__ = [
     "Notifier",
     "build_channels",
     "build_notifier",
+    "channels_from_env",
+    "env_enabled",
     "register",
 ]

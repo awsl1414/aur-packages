@@ -20,10 +20,15 @@ description: 在 aur-packages 仓库接入一个新 AUR 包（add or onboard a n
 
 ### Electron 应用打包检查
 
-如果上游应用基于 Electron，用已解包的上游产物运行 `uv run --package aur-auto-update aur-auto-update --inspect-electron packages/<包名>/PKGBUILD`。记录主版本、可用提供者、原生模块 ABI 和更新器判定；以 Electron 指南为准，不以旧包做法代替判定。读不到版本或证据不全时，不把它当作检查通过。
+Electron 包一律捆绑上游运行时，装 `/opt/<AppName>/`，不用系统 `electronNN`。核对：
 
-- **外部运行时**：核对实际提供者、上游资源路径、打包态、启动器参数和自更新行为。Orca 的测试发现 Electron 加载参数会进入应用的 CLI 解析；验证实际命令和参数透传，不能只看窗口出现。AUR 可提供同名依赖，不代表符合项目默认策略，也不保证已安装的提供者将自动迁移。未观察到下载，不代表禁用了自更新。
-- **捆绑运行时**：微信开发者工具的传统 ABI 模块和 Node 模式 CLI 说明应保留上游运行时及所需资源布局。GUI 和 CLI 分开验证；不跟随上游禁用沙箱，也不只凭文件名剪裁 ASAR 的配套资源。
+- `chrome-sandbox` 的 SUID（稳定发布用无条件 `chmod 4755`）
+- 按 `CARCH` 剔除的无关平台产物：`orcad-template/targets`、`ripgrep`、koffi 的 `musl_*`
+- `ldd` + `namcap` 实测的依赖；`options` 含 `!debug`（是否含 `!strip` 按包说明）
+- `.desktop` 的 `Exec=` 指向 `/usr/bin/` 启动器，`StartupWMClass` 用 `xprop WM_CLASS` 实测
+- 上游 tarball 迁移进来的资源（如 desktop 文件）优先用上游那份，不要另存副本
+
+规范见 `docs/electron-packaging.md`。
 
 ## 3. 注册并对齐采集与更新
 

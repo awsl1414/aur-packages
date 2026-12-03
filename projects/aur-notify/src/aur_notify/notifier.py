@@ -51,15 +51,14 @@ class Notifier:
     def enabled(self) -> bool:
         return bool(self._channels)
 
+    def _key(self, alert: Alert) -> tuple[str, str]:
+        return (alert.source, _fingerprint(alert))
+
     def _should_send(self, alert: Alert, now: float) -> bool:
         if self._cooldown <= 0:
             return True
-        key = (alert.source, _fingerprint(alert))
-        last = self._last_sent.get(key)
-        if last is not None and now - last < self._cooldown:
-            return False
-        self._last_sent[key] = now
-        return True
+        last = self._last_sent.get(self._key(alert))
+        return last is None or now - last >= self._cooldown
 
     async def notify(self, alert: Alert) -> list[DeliveryResult]:
         """投递一条告警；无渠道或被节流时返回空列表。
@@ -75,6 +74,8 @@ class Notifier:
             )
             return []
 
+        settled: dict[str, DeliveryResult] = {}
+
         async def _deliver(channel: Channel) -> DeliveryResult:
             try:
                 await channel.send(alert)
@@ -82,20 +83,29 @@ class Notifier:
                 logger.warning(
                     "告警渠道 %s 投递失败：%s", channel.name, exc
                 )
-                return DeliveryResult(channel=channel.name, ok=False, error=str(exc))
-            return DeliveryResult(channel=channel.name, ok=True)
+                result = DeliveryResult(channel=channel.name, ok=False, error=str(exc))
+            else:
+                result = DeliveryResult(channel=channel.name, ok=True)
+            settled[channel.name] = result
+            return result
 
         try:
             async with asyncio.timeout(_DELIVERY_TIMEOUT_SECONDS):
-                return list(
+                results = list(
                     await asyncio.gather(*(_deliver(ch) for ch in self._channels))
                 )
         except TimeoutError:
             logger.warning("告警投递超时（%.0fs），已放弃", _DELIVERY_TIMEOUT_SECONDS)
+            # 超时前已完成的渠道保留真实结果；其余标 timeout
             return [
-                DeliveryResult(channel=ch.name, ok=False, error="timeout")
+                settled.get(ch.name)
+                or DeliveryResult(channel=ch.name, ok=False, error="timeout")
                 for ch in self._channels
             ]
+        # 至少有一个渠道成功才占用冷却窗口：全部失败时下次仍应重试
+        if self._cooldown > 0 and any(r.ok for r in results):
+            self._last_sent[self._key(alert)] = now
+        return results
 
 
 def build_notifier(

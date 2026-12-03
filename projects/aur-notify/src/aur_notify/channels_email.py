@@ -91,6 +91,11 @@ class EmailChannel:
 
 
 def _factory(options: Mapping[str, Any]) -> EmailChannel | None:
+    """构造渠道；配置错误返回 None 并记日志，不让异常穿出。
+
+    渠道配置写错（如 ``port: smtp``）应退化为「该渠道不投递」，而不是让调用方
+    在建 notifier 时崩溃——告警是副作用，配置错误不该拖垮主流程或服务启动。
+    """
     host = str(options.get("host") or "").strip()
     sender = str(options.get("sender") or options.get("from") or "").strip()
     recipients = _as_recipients(options.get("recipients") or options.get("to"))
@@ -99,7 +104,12 @@ def _factory(options: Mapping[str, Any]) -> EmailChannel | None:
     use_ssl = _as_bool(options.get("use_ssl"), default=True)
     use_starttls = _as_bool(options.get("use_starttls"), default=False)
     default_port = DEFAULT_PORT_SSL if use_ssl else DEFAULT_PORT_STARTTLS
-    port = int(options.get("port") or default_port)
+    try:
+        port = int(options.get("port") or default_port)
+        timeout = float(options.get("timeout") or 10.0)
+    except (TypeError, ValueError):
+        logger.warning("email 渠道的 port/timeout 不是合法数字，已跳过该渠道")
+        return None
     return EmailChannel(
         host=host,
         port=port,
@@ -109,7 +119,7 @@ def _factory(options: Mapping[str, Any]) -> EmailChannel | None:
         password=str(options["password"]) if options.get("password") else None,
         use_ssl=use_ssl,
         use_starttls=use_starttls,
-        timeout=float(options.get("timeout") or 10.0),
+        timeout=timeout,
     )
 
 

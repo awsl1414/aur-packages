@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from aur_auto_update.cli import _format_failure_alert, _notify_failure
-from aur_auto_update.config import ConfigLoader
+from aur_auto_update.config import ConfigLoader, PackageConfig
 from aur_auto_update.services.package_updater import PackageUpdater, UpdateSummary
 
 
@@ -65,6 +65,29 @@ def test_format_failure_alert_lists_packages() -> None:
     assert "trae: 无法获取版本信息" in body
     assert "z-code: 下载失败" in body
     assert "ghost: 不在 config.yaml 的包配置中" in body
+
+
+async def test_vcs_failure_records_reason(tmp_path: Path) -> None:
+    """VCS 包失败也要进 failures，告警正文才能给出包名与原因"""
+    from aur_auto_update.config import VcsSourceConfig
+
+    config_path = _write_config(tmp_path)
+    updater = PackageUpdater(config_path)
+    try:
+        config = PackageConfig(
+            name="demo-git",
+            pkgbuild=str(tmp_path / "missing" / "PKGBUILD"),
+            arch=["x86_64"],
+            vcs=VcsSourceConfig(repo="https://example.invalid/x.git"),
+        )
+        recorded: list[str] = []
+        ok = await updater.update_package(
+            "demo-git", config, failure_sink=recorded.append
+        )
+        assert ok is False
+        assert recorded and "VCS" in recorded[0]
+    finally:
+        await updater.close()
 
 
 def test_failure_sink_api() -> None:

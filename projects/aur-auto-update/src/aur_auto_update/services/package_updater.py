@@ -310,9 +310,10 @@ class PackageUpdater:
         try:
             # VCS 包没有发布产物，走独立的版本查询路径，不请求 metadata
             if package_config.vcs is not None:
-                return await self._update_vcs_package(
+                ok = await self._update_vcs_package(
                     package_name, package_config, package_config.vcs
                 )
+                return ok or fail("VCS 包更新失败（远端探测或 PKGBUILD 写入，见日志）")
 
             # 获取生效的哈希算法（包级覆盖 > 全局默认），同时决定 API 查询参数
             hash_algorithm = package_config.get_effective_hash_algorithm(

@@ -9,7 +9,14 @@ import logging
 from typing import Any, Protocol
 
 from aur_metadata.config import NotificationsConfig
-from aur_notify import Alert, ChannelConfig, Notifier, build_channels
+from aur_notify import (
+    Alert,
+    ChannelConfig,
+    Notifier,
+    build_channels,
+    channels_from_env,
+    env_enabled,
+)
 from aur_notify import build_notifier as _build_notifier
 
 logger = logging.getLogger(__name__)
@@ -30,8 +37,17 @@ class NotifierLike(Protocol):
 
 def build_notifier(config: NotificationsConfig) -> Notifier:
     """按配置构造投递器；关闭或无渠道时返回空投递器（``enabled`` 为假）。"""
-    if not config.enabled:
+    # 环境变量可整段覆盖：部署侧不必改配置文件即可开告警
+    enabled = env_enabled()
+    if enabled is None:
+        enabled = config.enabled
+    if not enabled:
         return _build_notifier([])
+    env_channels = channels_from_env()
+    if env_channels is not None:
+        return _build_notifier(
+            build_channels(env_channels), cooldown_seconds=config.cooldown_seconds
+        )
     channels = build_channels(
         [ChannelConfig(type=item.type, options=item.options) for item in config.channels]
     )

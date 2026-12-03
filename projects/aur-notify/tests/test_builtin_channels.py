@@ -143,6 +143,31 @@ async def test_email_sends_via_smtp(monkeypatch: pytest.MonkeyPatch) -> None:
     assert sent[0]["From"] == "bot@example"
 
 
+def test_email_invalid_port_is_skipped() -> None:
+    """port 写错时渠道应被跳过，而不是抛异常让调用方崩溃"""
+    channels = build_channels(
+        [
+            ChannelConfig(
+                type="email",
+                options={
+                    "host": "smtp.example",
+                    "sender": "x@example",
+                    "recipients": ["y@example"],
+                    "port": "smtp",
+                },
+            )
+        ]
+    )
+    assert channels == []
+
+
+def test_bark_invalid_ttl_is_skipped() -> None:
+    channels = build_channels(
+        [ChannelConfig(type="bark", options={"device_key": "k", "ttl": "abc"})]
+    )
+    assert channels == []
+
+
 def test_email_missing_recipients_is_invalid() -> None:
     channels = build_channels(
         [ChannelConfig(type="email", options={"host": "smtp.example", "sender": "x"})]

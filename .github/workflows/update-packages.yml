@@ -47,8 +47,11 @@ jobs:
           # GitHub 来源包在 metadata 不可用时回退到 api.github.com；
           # 匿名仅 60 次/时，三个包同时回退就可能耗尽，注入 token 提到 5000 次/时
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # 失败告警凭证。未配置 secret 时值为空，notifications 关闭，行为不变。
-          # 渠道类型与字段在 config.yaml 的 settings.notifications 里声明。
+          # 失败告警。AUR_NOTIFY_CHANNELS 是 JSON 渠道列表，AUR_NOTIFY_ENABLED 开总开关；
+          # 两者未设置时沿用 config.yaml（仓库内默认关闭），行为不变。
+          # 凭证字段用 AUR_NOTIFY_<TYPE>_<FIELD> 覆盖，例如 AUR_NOTIFY_BARK_DEVICE_KEY。
+          AUR_NOTIFY_ENABLED: ${{ secrets.AUR_NOTIFY_ENABLED }}
+          AUR_NOTIFY_CHANNELS: ${{ secrets.AUR_NOTIFY_CHANNELS }}
           AUR_NOTIFY_EMAIL_PASSWORD: ${{ secrets.AUR_NOTIFY_EMAIL_PASSWORD }}
           AUR_NOTIFY_BARK_DEVICE_KEY: ${{ secrets.AUR_NOTIFY_BARK_DEVICE_KEY }}
         run: |

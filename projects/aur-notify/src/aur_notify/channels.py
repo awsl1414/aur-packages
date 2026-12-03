@@ -68,6 +68,50 @@ def apply_env_overrides(
     return resolved
 
 
+def channels_from_env(environ: Mapping[str, str] | None = None) -> list[ChannelConfig] | None:
+    """从 ``AUR_NOTIFY_CHANNELS`` 读取 JSON 渠道列表；未设置或非法时返回 None。
+
+    用途：CI 不便于改仓库内配置文件时，用环境变量整段提供渠道定义。
+    只支持基础 JSON 数组（每项含 ``type`` 与 ``options``），与配置文件同构。
+    """
+    import json
+
+    source = os.environ if environ is None else environ
+    raw = source.get(f"{_ENV_PREFIX}CHANNELS")
+    if not raw:
+        return None
+    try:
+        items = json.loads(raw)
+    except ValueError:
+        logger.warning("AUR_NOTIFY_CHANNELS 不是合法 JSON，已忽略")
+        return None
+    if not isinstance(items, list):
+        logger.warning("AUR_NOTIFY_CHANNELS 必须是数组，已忽略")
+        return None
+    configs: list[ChannelConfig] = []
+    for item in items:
+        if not isinstance(item, dict) or not item.get("type"):
+            logger.warning("AUR_NOTIFY_CHANNELS 中存在缺少 type 的条目，已忽略")
+            continue
+        options = item.get("options")
+        configs.append(
+            ChannelConfig(
+                type=str(item["type"]),
+                options=options if isinstance(options, dict) else {},
+            )
+        )
+    return configs
+
+
+def env_enabled(environ: Mapping[str, str] | None = None) -> bool | None:
+    """读取 ``AUR_NOTIFY_ENABLED``；未设置时返回 None。"""
+    source = os.environ if environ is None else environ
+    raw = source.get(f"{_ENV_PREFIX}ENABLED")
+    if raw is None or not raw.strip():
+        return None
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 def build_channels(configs: list[ChannelConfig]) -> list[Channel]:
     """按配置构造渠道实例；未知类型或构造失败的类型跳过并记录警告。
 

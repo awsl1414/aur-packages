@@ -91,3 +91,28 @@ async def test_result_type_for_success() -> None:
     results = await notifier.notify(_alert())
 
     assert results == [DeliveryResult(channel="c", ok=True)]
+
+
+async def test_cooldown_only_starts_after_successful_delivery() -> None:
+    """全部渠道失败时不得占用冷却窗口，否则一次故障会让告警静默到窗口结束"""
+    clock = _Clock()
+
+    class _Failing:
+        name = "f"
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def send(self, alert: Alert) -> None:
+            self.calls += 1
+            raise RuntimeError(f"down: {alert.source}")
+
+    channel = _Failing()
+    notifier = build_notifier([channel], cooldown_seconds=60)
+    notifier._clock = clock
+
+    await notifier.notify(_alert(body="same"))
+    clock.now = 1
+    await notifier.notify(_alert(body="same"))
+
+    assert channel.calls == 2
