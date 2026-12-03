@@ -184,6 +184,25 @@ packages:
         x86_64: "*_amd64.deb"
         aarch64: "*_arm64.deb"
 
+  # 上游只发布 x86_64 的 Linux tar.gz；PKGBUILD 的 source_x86_64= 亦只列该架构
+  qingjian-fcitx5-bin:
+    name: qingjian
+    pkgbuild: "packages/qingjian-fcitx5-bin/PKGBUILD"
+    update_source_url: true
+    enable: true
+    arch:
+      - x86_64
+    github:
+      repo: qingjian-team/qingjian
+      version:
+        - source: tag_name
+          regex: '^v(\d+\.\d+\.\d+)$'
+          group: 1
+      # 主包 tarball 是唯一以 x86_64.tar.gz 结尾的 asset；qingjian-fcitx5-*.deb
+      # 前端小包后缀不同，不会命中。assets 规则 = 后缀匹配（* 开头），无 * 为全名精确匹配
+      assets:
+        x86_64: "*x86_64.tar.gz"
+
   # VCS 包（source 为 git+https://、校验和 SKIP）：版本取自远端提交，不请求
   # metadata，也不下载产物。repo 须与 PKGBUILD 的 source 一致；short_sha_length
   # 须与 PKGBUILD 中 pkgver() 的 --short= 位数一致，否则每次检查都会判定有新版本。

@@ -43,6 +43,7 @@ DEFAULT_PACKAGE_NAMES: set[str] = {
     "orca-ide",
     "rustmusic",
     "solomd",
+    "qingjian",
 }
 
 

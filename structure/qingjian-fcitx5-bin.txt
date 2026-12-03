@@ -1,0 +1,101 @@
+# Qingjian 0.4.0 Linux x86_64 上游 tarball 解包结构快照
+# 来源: qingjian-0.4.0-linux-x86_64.tar.gz (b2 6a24213d…3d78，sha256 8f445f57…0fc3)
+# 提取: tar -xzf <tarball>；此处省略 tools/ 与 target/ 两个构建辅助目录，见文末说明
+# 架构: 仅 x86_64（上游不发布 aarch64 的 Linux 构建）
+# 资源布局: files.py resources --root <root> 把 assets/ 与 data/generated/、data/models/
+#   拷成 <prefix>/share/qingjian/resources/{assets,data}，Server 的 paths::resource_root 依此查找
+qingjian-0.4.0-linux-x86_64/
+├── apps/
+│   ├── linux/
+│   │   └── fcitx5/
+│   │       └── data/
+│   │           ├── addon/
+│   │           │   └── qingjian.conf
+│   │           └── inputmethod/
+│   │               └── qingjian.conf
+│   └── settings/
+│       └── linux/
+│           └── qingjian-settings.desktop
+├── assets/
+│   ├── emoji/
+│   │   ├── emoji-en.tsv
+│   │   ├── emoji-zh.tsv
+│   │   └── LICENSE-unicode.txt
+│   ├── icon/
+│   │   └── linux/
+│   │       └── hicolor/
+│   │           ├── 128x128/
+│   │           │   └── apps/
+│   │           │       └── qingjian.png
+│   │           ├── 16x16/
+│   │           │   └── apps/
+│   │           │       └── qingjian.png
+│   │           ├── 22x22/
+│   │           │   └── apps/
+│   │           │       └── qingjian.png
+│   │           ├── 24x24/
+│   │           │   └── apps/
+│   │           │       └── qingjian.png
+│   │           ├── 256x256/
+│   │           │   └── apps/
+│   │           │       └── qingjian.png
+│   │           ├── 32x32/
+│   │           │   └── apps/
+│   │           │       └── qingjian.png
+│   │           ├── 48x48/
+│   │           │   └── apps/
+│   │           │       └── qingjian.png
+│   │           └── 64x64/
+│   │               └── apps/
+│   │                   └── qingjian.png
+│   ├── levels/
+│   │   ├── levels-en.tsv
+│   │   ├── levels-ja.tsv
+│   │   └── README.md
+│   ├── sample/
+│   │   ├── dict.tsv
+│   │   ├── english.tsv
+│   │   ├── glossary-de.tsv
+│   │   ├── glossary-en.tsv
+│   │   ├── glossary-ja.tsv
+│   │   ├── glossary-vi.tsv
+│   │   ├── README.md
+│   │   └── wubi86.tsv
+│   └── stroke/
+│       └── LICENSE-CNS11643.txt
+├── bin/
+│   ├── qingjian-linux-server*
+│   └── qingjian-settings*
+├── data/
+│   ├── generated/
+│   │   ├── codes/
+│   │   │   └── stroke.qj
+│   │   ├── dict.qj
+│   │   ├── dicts/
+│   │   │   ├── general.qj
+│   │   │   └── idioms.qj
+│   │   ├── english-ipa.qj
+│   │   ├── english.qj
+│   │   ├── glossary-en.qj
+│   │   ├── glossary-zh.qj
+│   │   ├── schemes/
+│   │   │   └── wubi86.qj
+│   │   ├── vietnamese-chinese.qj
+│   │   ├── vietnamese.qj
+│   │   └── zhangju-full.qjm
+│   └── models/
+│       └── hanzhang-tongbian/
+│           └── hanzhang-tongbian-small.qjm
+├── files.py
+├── install.sh*
+├── lib/
+│   └── qingjian.so*
+├── LICENSE
+└── uninstall.sh*
+
+42 directories, 46 files
+
+# tools/release/（未展开）: dicts.lock / models.lock / dicts-fetch.py / models-fetch.py / mirror.py
+#   —— 构建期按锁文件核对 tarball 内的下载缓存后解开，不联网
+# target/release-data/（未展开）: 下载缓存 dicts/*.qjz（11 个）与 models/*.tar.gz（3 个），
+#   共约 136 MB；makepkg 阶段由上面的脚本校验并解压
