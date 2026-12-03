@@ -44,6 +44,7 @@ DEFAULT_PACKAGE_NAMES: set[str] = {
     "rustmusic",
     "solomd",
     "qingjian",
+    "wechat-devtools-linux",
 }
 
 

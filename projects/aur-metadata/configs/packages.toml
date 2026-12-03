@@ -237,6 +237,28 @@ expr = "assets[?ends_with(name, '_amd64.deb')].browser_download_url | [0]"
 kind = "jmespath"
 expr = "assets[?ends_with(name, '_arm64.deb')].browser_download_url | [0]"
 
+# 微信开发者工具（msojocs/wechat-web-devtools-linux）：只有 x86_64 产物，
+# 无 arm64。tag 形如 v2.02.2609250-2，末尾的 -2 是上游同一天的重打包序号，
+# 必须保留（否则 2609250-1 与 -2 视为同一版本）。pkgver 不允许连字符，
+# 用 template 把 "2.02.2609250" 与 "2" 拼成 "2.02.2609250_2"。
+# asset 名带 tag 全串（WeChat_Dev_Tools_v<ver>_x86_64_linux.tar.gz），按前缀筛。
+[[packages]]
+name = "wechat-devtools-linux"
+parser_type = "rule"
+fetch_url = "https://api.github.com/repos/msojocs/wechat-web-devtools-linux/releases/latest"
+archs = ["x86_64"]
+interval_seconds = 14400
+
+[packages.parser_config.version]
+kind = "jmespath"
+expr = "tag_name"
+regex = '^v(\d+\.\d+\.\d+)-(\d+)$'
+template = "{0}_{1}"
+
+[packages.parser_config.url.x86_64]
+kind = "jmespath"
+expr = "assets[?starts_with(name, 'WeChat_Dev_Tools_v') && ends_with(name, '_x86_64_linux.tar.gz')].browser_download_url | [0]"
+
 # 青简：离线整句模型输入法，GitHub Releases 提供 deb / rpm / tarball / pkg / exe / apk。
 # 只取 Linux x86_64 的 tar.gz（上游不发布 aarch64 的 Linux 构建）。asset 名形如
 # qingjian-<ver>-linux-x86_64.tar.gz，后缀匹配限定到 x86_64.tar.gz，避开同 release

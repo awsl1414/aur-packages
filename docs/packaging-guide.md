@@ -263,30 +263,17 @@ DLAGENTS=('protocol::command [options]')
 - `%u` - 替换为下载 URL
 - `%o` - 替换为临时输出文件名（`<filename>.part`），脚本应写入此路径
 
-> **注意**：`%d`、`%s` 等变量在 makepkg 7.x 中**不会被替换**，会作为字面值传给命令。常见误用 `%d` 引用脚本所在目录——`source=` 中的本地文件始终位于 PKGBUILD 同目录（`$startdir`），直接用相对路径即可。
+> **注意**：makepkg 7.x 不会替换 `%d`、`%s`；它们不能用来定位配方或源目录。
 
 ### 常见陷阱
 
 1. **命令必须使用绝对路径**（如 `/usr/bin/bash` 而非 `bash`）。makepkg 在解析 DLAGENTS 时不会查找 `$PATH`，使用相对名称会触发 `下载程序 xxx 没有安装` 错误。
-
-2. **工作目录 = `$SRCDEST`**。makepkg 调用 DLAGENT 时 `pushd` 到 `$SRCDEST`（默认等于 `$startdir`）。引用 PKGBUILD 同目录下的脚本可直接用相对路径；若用户将 `SRCDEST` 指向其他目录，脚本应通过 `${BASH_SOURCE[0]}` 反查自身路径，或在 DLAGENTS 中使用绝对路径。
-
-3. **不要在 DLAGENT 中嵌套 `${}` 变量**。`source_<arch>` 数组中不能使用 `${CARCH}`，DLAGENTS 同样在 `.SRCINFO` 展开时会被替换；硬编码所需的 URL、路径或脚本名。
+2. **下载发生在 `$SRCDEST`**，本地源脚本则在配方所在的 `$startdir`。不要从缓存目录通过相对路径加载签名脚本；源文件尚未解包，`$srcdir` 也不能作为签名脚本的来源。
+3. **makepkg 先按空格拆分命令，再替换 `%u`、`%o`**。配置里的引号不具备 Shell 分词语义。不要把路径、URL 或输出名插入 Shell 程序文本；用带引号的环境变量和独立参数传递，并用含空格的配方和缓存路径验证。
 
 ### 示例：URL 签名（linuxqq-nt）
 
-QQ 的 deb 包下载需先请求 `im.qq.com/index/` 获取 `tgw_l7_route` cookie，再调用 `GetSign` RPC 换取带 sign 的临时链接——直接请求 `qqdl.gtimg.cn` 上的原始 URL 会被拒绝。处理方式：编写专用脚本封装签名流程，DLAGENT 在下载前调用该脚本。
-
-```bash
-source=("${_pkgname}.sh" "linuxqq-get-url.sh")
-source_x86_64=('https://qqdl.gtimg.cn/.../QQ_xxx_amd64_01.deb')
-# ... 其他架构 ...
-
-# 脚本约定两种调用模式：
-#   1. 独立调用：linuxqq-get-url.sh <arch>            输出带 sign 的 URL
-#   2. DLAGENT：  linuxqq-get-url.sh --dlagent <url> <output>  签名并写入 <output>
-DLAGENTS=('https::/usr/bin/bash linuxqq-get-url.sh --dlagent %u %o')
-```
+QQ 的 deb 下载需要先向上游请求临时签名。具体实现以 [`packages/linuxqq-nt/PKGBUILD`](../packages/linuxqq-nt/PKGBUILD) 的 `DLAGENTS` 和 [`linuxqq-get-url.sh`](../packages/linuxqq-nt/linuxqq-get-url.sh) 为准：脚本路径锚定 `$startdir`，稳定下载 URL 仍保留在 `source_<arch>` 中。
 
 ### 参考
 
@@ -359,6 +346,58 @@ provides=('trae')
 conflicts=('trae' 'trae-bin')
 # conflicts 'trae' 同时阻止：主包 trae（pkgname 匹配）和 trae-us（provides 匹配）
 ```
+
+---
+
+## 函数体不得硬编码版本相关路径 [必须遵守]
+
+自动更新会调整 `pkgver`、`pkgrel`、受管理的 `source` 和校验和，不会改写 `prepare()` 或
+`package()`。从 `${pkgver}` 或源文件名推导随版本变化的路径，避免拷到旧目录或构建失败。
+
+两类具体形式：
+
+```bash
+# ✗ 解包目录名含版本（上游 tarball 常见）
+cp -a "WeChat_Dev_Tools_v2.02.2609250-2_x86_64_linux/." "${_dst}/"
+
+# ✓ 从 pkgver 反推（pkgver 用下划线、上游 tag 用连字符）
+local _upstream="WeChat_Dev_Tools_v${pkgver//_/-}_x86_64_linux"
+cp -a "${_upstream}/." "${_dst}/"
+
+# ✗ source URL 里用变量模板
+source_x86_64=("https://cdn.example.com/${_upstream_ver}/app-${_upstream_ver}.deb")
+# ✓ 字面量 URL，交给 updater 维护
+source_x86_64=("https://cdn.example.com/4.0.0/app-4.0.0.deb")
+```
+
+当 `update_source_url: true` 时，交给 updater 改写的 URL 必须是字面量；`::` 左侧的别名仍可用变量。
+固定的解包路径（如 AppImage 的 `squashfs-root`）不需要拼版本。搜索版本字面量只用于初筛，
+可能漏掉用连字符或截短形式出现的版本；最终以 [升级回放](adding-a-package.md#验证) 为准。
+
+## 同一上游的多个 AUR 包 [项目约定]
+
+一个上游常被多人打包成多个包名（`-bin`、`-git`、`-appimage`、源码版）。新包应：
+
+1. **避开已有包名**；用 `paru -Si <name>` 查官方仓库和 AUR，区分名称不存在与查询失败。
+2. `conflicts` 声明不能共存的包或提供项，不表示自动替换。
+3. **不要继承别家的 `epoch`**。`epoch` 用于在同一包名内抬高版本，新包名从 0 开始；
+   照抄会让自己的版本号凭空多一大截，用户看不清真实版本
+
+## 上游资产与 pkgver 的形态差异 [项目约定]
+
+上游 tag / 文件名不总是能直接当 `pkgver`：
+
+| 上游形态 | pkgver 处理 |
+| --- | --- |
+| `v2.02.2609250-2`（末段是同日重打包序号） | `-` 换成 `_`：`2.02.2609250_2`，序号必须保留 |
+| `v1.2.3` | 直接去掉 `v` |
+| 日期型 `2026.11.29` | 原样 |
+
+`pkgver` 不允许连字符。metadata 的 `parser_config.version` 与 updater 的 `github.version`
+都支持 `template` 拼接捕获组，用 `'{0}_{1}'` 把连字符段转成下划线，两边规则须一致。
+
+**URL 不能套用 pkgver**：source 里的 tag 与文件名保持上游连字符形式。本仓库规定 source
+写完整字面 URL（含 shell 变量的 URL 会被 updater 跳过更新），所以两者本来就是分开写的。
 
 ---
 

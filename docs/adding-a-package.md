@@ -6,13 +6,11 @@
 
 在 `packages/` 目录中创建以包名命名的子目录，编写 PKGBUILD。
 
-> **CI 行为**：定时更新工作流只推送「被 updater 实际改动过 PKGBUILD」的包
-> （按 `git diff` 检测）——未完成注册的目录不会被自动更新，也就不会进推送矩阵。
-> 但**手动全量触发** `push-to-aur` 时会扫描 `packages/*/` 全部目录并推送；
-> 因此目录一旦提交，请尽快完成下面两步注册接入自动更新，或明确标注纯手动维护。
+> **CI 行为**：定时工作流推送被 updater 改写的配方，以及 AUR 上尚不存在的新包。
+> metadata 是否注册不影响首次发布判断。手动全量推送也会扫描包目录；不要把未完成的包当作发布候选。
 
 - **必须遵守** [打包规范](packaging-guide.md)（版本、依赖、校验和、source 声明等）
-- 本地源文件（`.sh`、`.desktop`、`.install`）列入 `source=()` 后，**修改内容必须同步更新 PKGBUILD 中对应的校验和**（`b2sums`、`sha512sums`），否则 makepkg 构建失败——原因与案例见 [已知问题](troubleshooting.md)
+- 修改 `source=()` 中的本地文件时同步校验和；`.install` 用 `install=` 声明，不加入 `source=()`。
 
 ## 第 2 步：注册元数据采集
 
@@ -55,12 +53,17 @@
 ## 验证
 
 ```bash
-# 注册检查：metadata 侧试提取
+# 注册检查：metadata 侧试提取（GitHub 源需 GITHUB_TOKEN，否则匿名 60 次/时容易 403）
 uv run aur-metadata debug-extract <包名>
 
 # 更新链路：updater 侧看到包并可更新
 uv run --package aur-auto-update aur-auto-update --list
 uv run --package aur-auto-update aur-auto-update -p <包名>
+
+# 构建（使用干净的源码目录）
+(cd packages/<包名> && makepkg)
+# 经授权后，安装本次构建生成的准确产物路径
+sudo pacman -U <本次构建的包文件>
 ```
 
 ### 补离线测试（必做）
@@ -83,3 +86,23 @@ uv run --package aur-auto-update aur-auto-update -p <包名>
 
 真实响应无法获取的环节（如需要签名的鉴权源）用结构等价的桩，并在测试文件头写明
 原因；不要用随意编造的占位数据代替真实链接。
+`debug-extract` 输出的版本要符合配方的 `pkgver` 格式，不要求与本地已打包版本相同。
+升级验收在临时配方上运行 updater，再构建实际改写后的配方；同版本无变化不能验证升级。
+
+按包实际提供的入口做冒烟验证：CLI 核对退出码；桌面应用核对可见窗口与 `.desktop`，
+X11/XWayland 可用 `xprop -root _NET_CLIENT_LIST`，原生 Wayland 须使用对应合成器的窗口信息。
+
+## 全链路检查清单
+
+除了配方，还需核对以下接入和维护文件：
+
+| 位置 | 检查 |
+| ---- | ---- |
+| `projects/aur-metadata/configs/packages.toml` | `[[packages]]` 条目，`archs` 只列上游真实发布的架构 |
+| `config.yaml` | 包配置；`github` 段规则与上表**必须一致**，`arch` 与 `archs` 对齐 |
+| `projects/aur-metadata/tests/fakes.py` | 默认包名集合与采集配置一致 |
+| `packages/<包名>/README.md` | 安装与使用说明 |
+| `structure/<包名>.txt` | 解包结构快照，便于后续排查 |
+| `.SRCINFO` | `makepkg --printsrcinfo > .SRCINFO`，须与 PKGBUILD 同步 |
+
+CI 的推送矩阵按 `packages/*/` 目录自动发现，无需在 workflow 里登记。

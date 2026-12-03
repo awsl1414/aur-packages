@@ -55,3 +55,36 @@ export LD_PRELOAD="/usr/lib/libsystemd.so.0${LD_PRELOAD:+:$LD_PRELOAD}"
 makepkg 解包 deb 后，数据层文件名由上游决定：多数包是 `data.tar.xz`，也有用 `data.tar.gz` 的（如 rustmusic）。在 `package()` 里写死 `data.tar.xz` 会在后一类包上构建失败。
 
 **处理**：先 `bsdtar -tf <deb>` 确认实际文件名，再在 `package()` 中对应解包。仅支持单一格式的包，可参考 `structure/<pkgname>.txt` 快照确认。
+
+### 预编译包删掉 unpacked 目录后留下空目录
+
+按 `app.asar.unpacked/...` 路径裁剪平台专属文件（如 `bin/adb-win`、`@swc/core-win32-*`）时，
+如果该目录是父目录里唯一的项，删除后父目录变空，`namcap` 会报
+`Directory (...) is empty`。空目录本身无害，但会在构建日志里被当成问题反复出现。
+
+**处理**：裁剪后对父目录补 `rmdir ... 2>/dev/null || true`。不要用 `rm -rf` 父目录——
+上游后续版本可能往同一目录加 Linux 文件，静默删掉父目录会把它们一起带走。
+
+### source 校验和字段按算法分开，不能混用
+
+`b2sums` 只接受 b2sum 值、`sha512sums` 只接受 SHA-512 值，把 sha512 输出塞进 `b2sums`
+会在构建期报「一个或多个文件没有通过有效性检查」，且不指出算法不匹配。
+
+**处理**：两种算法的摘要都是 128 个十六进制字符，不能凭长度区分。按 PKGBUILD 的字段名选用对应工具。
+
+### 上游启动脚本用 BASH_SOURCE 推导根目录
+
+上游脚本常以 `dirname "$(readlink -f "$0")"/..` 求安装根目录，这假设脚本位置是 `<root>/bin/`。
+Arch 把启动器装到 `/usr/bin/` 时该推导得到 `/usr`，运行时找不到 `resources/`。
+
+**处理**：启动器里把 `APPDIR` 写成字面量（`/opt/<pkg>` 或 `/usr/lib/<pkg>`），并在 PKGBUILD 里
+用 `# NOTE:` 标注路径耦合。若沿用上游相对路径启动器，须把脚本实际安装在 `<root>/bin/`，
+再从 `/usr/bin/` 建链接；把脚本直接复制到 `/usr/bin/` 不满足这个前提。
+
+### 验证 GUI 时不要只按窗口标题查
+
+`xdotool search --name X` 匹配的是窗口标题。Electron 应用标题通常是本地化文本
+（微信开发者工具是「项目列表」），按英文名查会得到 0 命中，误判成窗口没起来。
+
+**处理**：用 `xprop -root _NET_CLIENT_LIST` 枚举全部顶层窗口，再逐个 `xprop -id <win> WM_CLASS _NET_WM_NAME`。
+Wayland 原生窗口不在 X 列表里，验证时用 `--ozone-platform=x11` 强制走 XWayland。

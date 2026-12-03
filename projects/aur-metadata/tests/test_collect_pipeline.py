@@ -204,6 +204,17 @@ _SOURCES: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "wechat-devtools-linux": {
+        "file": "wechat_debugtools_release_latest.json",
+        "expected": {
+            "version": "2.02.2609250_2",
+            "urls": {
+                "x86_64": "https://github.com/msojocs/wechat-web-devtools-linux/releases/"
+                "download/v2.02.2609250-2/"
+                "WeChat_Dev_Tools_v2.02.2609250-2_x86_64_linux.tar.gz",
+            },
+        },
+    },
 }
 
 

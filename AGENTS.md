@@ -94,7 +94,8 @@ uv run ty check projects/
 ## 添加新软件包
 
 完整三步流程（PKGBUILD → `projects/aur-metadata/configs/packages.toml` 注册 → `config.yaml` 配置）以
-`docs/adding-a-package.md` 为唯一来源，不在其他文件重复。
+`docs/adding-a-package.md` 为唯一来源，不在其他文件重复。支持 skill 的工具可直接用
+`/aur-package-onboarding` 走同一流程。
 
 ## 提交规范
 
@@ -115,12 +116,14 @@ uv run ty check projects/
 `CLAUDE.md` 末尾的 graphify 段由 `graphify claude install` 维护，位于生成围栏之外，可手工保留。
 协同工具（rulesync / OpenSpec / graphify）一律使用 latest 版本，不锁大版本；升级后重跑生成命令并提交产物。
 
-## 外部 skills
+## Skills 的维护入口
 
-`.claude/skills/` 下的 `humanizer`、`agents-md`、`writing-code-comments` 来自 `rulesync.jsonc` 的
-`sources`，由 `rulesync install` 安装到 `.rulesync/skills/.curated/`（不入库）后本次生成产出。
-版本由 `rulesync.lock`（提交入库）钉在具体 commit；改动 skill 内容只能改上游或改 `ref`，
-不要直接编辑生成的目录——下次 `install && generate` 会覆盖。本地同名 skill 优先级高于 .curated。
+本地 skill 编辑 `.rulesync/skills/`，不直接改生成的 `.claude/skills/`。
+`.claude/skills/` 下的 `humanizer`、`agents-md`、`writing-code-comments` 等外部 skill 来自
+`rulesync.jsonc` 的 `sources`，由 `rulesync install` 安装到 `.rulesync/skills/.curated/`（不入库）
+后本次生成产出。版本由 `rulesync.lock`（提交入库）钉在具体 commit；改动 skill 内容只能改上游
+或改 `ref`，不要直接编辑生成的目录——下次 `install && generate` 会覆盖。
+本地同名 skill 优先级高于 .curated。
 
 ## 禁止使用弃用功能
 
