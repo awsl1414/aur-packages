@@ -120,7 +120,8 @@ class FakeParser(BaseParser):
 class FakeFetcher:
     """可控 Fetcher：fetch_text 返回预设文本，fetch_head 返回预设头部字节。
 
-    - ``text=None`` 模拟版本源抓取失败
+    - ``text=None`` 模拟版本源抓取失败；传 dict 时按 URL 精确匹配
+      （多包共用一份 fetcher 时用，未命中的 URL 视为抓取失败）
     - ``delay``/``entered`` 用于放大锁持有窗口的并发测试（替代基于 sleep 的时序假设）
     - ``text_calls``/``head_calls`` 计数，断言是否触网
 
@@ -129,7 +130,7 @@ class FakeFetcher:
 
     def __init__(
         self,
-        text: str | None = "",
+        text: str | dict[str, str] | None = "",
         delay: float = 0.0,
         entered: asyncio.Event | None = None,
         head: bytes | dict[str, bytes] | None = None,
@@ -151,6 +152,8 @@ class FakeFetcher:
             self._entered.set()
         if self._delay > 0:
             await asyncio.sleep(self._delay)
+        if isinstance(self._text, dict):
+            return self._text.get(url)
         return self._text
 
     async def fetch_head(self, url: str, max_bytes: int) -> bytes | None:

@@ -1,0 +1,339 @@
+"""非 VCS 包更新全流程离线测试：版本来源 → 下载 → PKGBUILD 改写。
+
+用内联的最小 PKGBUILD 与桩替换两个外部副作用（metadata 请求、aria2c 下载），
+走完整的 ``PackageUpdater.update_package``，断言 pkgver/pkgrel/source_<arch>/
+b2sums 的实际改写结果。全程不触网、不启动 aria2c。
+
+不读仓库真实的 ``config.yaml`` 与 ``packages/*/PKGBUILD``：真实配置会随包版本
+漂移，把断言绑死在当前上游版本上。这里固定输入、只验证链路行为，包与真实
+``packages.toml`` 的一致性由 ``aur-metadata`` 侧的 ``test_collect_pipeline.py``
+负责。校验和由真实 ``calculate_file_hash`` 对桩写入的字节计算后比对。
+"""
+
+import hashlib
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
+
+from aur_auto_update.config import ConfigLoader, PackageConfig
+from aur_auto_update.fetcher import Fetcher
+from aur_auto_update.parsers.api_parser import ApiParser, ParsedPackage
+from aur_auto_update.services.github_release_service import GithubReleaseService
+from aur_auto_update.services.package_updater import PackageUpdater
+from aur_auto_update.services.package_version_provider import PackageVersionProvider
+from aur_auto_update.utils.downloader import Downloader, DownloadResult
+from aur_auto_update.utils.hash import calculate_file_hash
+
+_QINGJIAN_V0_5_URL = (
+    "https://github.com/qingjian-team/qingjian/releases/download/v0.5.0/"
+    "qingjian-0.5.0-linux-x86_64.tar.gz"
+)
+
+_QINGJIAN_PKGBUILD = """\
+pkgname=qingjian-fcitx5-bin
+pkgver=0.4.0
+pkgrel=3
+arch=('x86_64')
+source=("launcher.sh")
+source_x86_64=("https://example.invalid/old/qingjian-0.4.0-linux-x86_64.tar.gz")
+b2sums=('0000')
+b2sums_x86_64=('1111')
+"""
+
+_SOLOMD_PKGBUILD = """\
+pkgname=solomd
+pkgver=5.4.8
+pkgrel=2
+arch=('x86_64' 'aarch64')
+source=("LICENSE::https://raw.githubusercontent.com/zhitongblog/solomd/main/LICENSE")
+source_x86_64=("https://example.invalid/old/SoloMD_5.4.8_amd64.deb")
+source_aarch64=("https://example.invalid/old/SoloMD_5.4.8_arm64.deb")
+b2sums=('cccc')
+b2sums_x86_64=('dddd')
+b2sums_aarch64=('eeee')
+"""
+
+
+class _FakeDownloader:
+    """桩下载器：按架构写入确定的字节，记录请求 URL；不启动 aria2c。
+
+    ``fail=True`` 模拟 aria2c 下载失败（返回 success=False、无文件路径）。
+    """
+
+    def __init__(self, payload: bytes = b"release-bytes", fail: bool = False) -> None:
+        self._payload = payload
+        self._fail = fail
+        self.requested_urls: dict[str, str] = {}
+
+    async def download_all(
+        self, downloads: dict[str, tuple[str, Path]]
+    ) -> dict[str, DownloadResult]:
+        results: dict[str, DownloadResult] = {}
+        for arch, (url, dest) in downloads.items():
+            self.requested_urls[arch] = url
+            if self._fail:
+                results[arch] = DownloadResult(success=False, error="aria2c 失败")
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(self._payload)
+            results[arch] = DownloadResult(success=True, file_path=dest)
+        return results
+
+    def as_downloader(self) -> Downloader:
+        return cast(Downloader, self)
+
+    def expected_checksum(self) -> str:
+        """桩写入内容在 b2 算法下的真实校验和（与 _calculate_checksum 同源）"""
+        return hashlib.blake2b(self._payload).hexdigest()
+
+
+class _FakeFetcher:
+    """桩 Fetcher：metadata 请求返回预设文本（None 模拟失败）
+
+    只实现 ``version_provider`` 会用到的 ``fetch_text``；非 VCS 包不经过
+    ``fetch_head``，故不实现。
+    """
+
+    def __init__(self, text: str | None) -> None:
+        self._text = text
+        self.calls: list[str] = []
+
+    async def fetch_text(
+        self, url: str, headers: dict[str, str] | None = None
+    ) -> str | None:
+        self.calls.append(url)
+        return self._text
+
+
+class _FakeGithub:
+    """桩 GitHub 回退：返回预设 ParsedPackage"""
+
+    def __init__(self, parsed: ParsedPackage | None = None) -> None:
+        self._parsed = parsed
+
+    async def fetch(self, package_config: PackageConfig) -> ParsedPackage | None:
+        return self._parsed
+
+
+def _metadata_body(
+    version: str, urls: dict[str, str], download_urls: dict[str, str] | None = None
+) -> str:
+    """构造 metadata API 的成功响应。
+
+    ``download_urls`` 缺省为 urls（无鉴权源时两者一致）；传 ``{}`` 模拟 refresh
+    路径不提供实时链接、消费方回退 urls 的场景。
+    """
+    return json.dumps(
+        {
+            "code": 0,
+            "message": "ok",
+            "data": {
+                "name": "pkg",
+                "version": version,
+                "urls": urls,
+                "download_urls": urls if download_urls is None else download_urls,
+            },
+        }
+    )
+
+
+def _updater(
+    tmp_path: Path,
+    metadata_text: str | None,
+    *,
+    downloader_fail: bool = False,
+) -> tuple[PackageUpdater, _FakeDownloader]:
+    """装配 PackageUpdater：绕开 __init__（依赖 aria2c），注入桩 fetcher/downloader。"""
+    updater = object.__new__(PackageUpdater)
+    updater.pkgbuild_root = tmp_path
+    downloader = _FakeDownloader(fail=downloader_fail)
+    updater.downloader = downloader.as_downloader()
+    fetcher = cast(Fetcher, _FakeFetcher(metadata_text))
+    updater.fetcher = fetcher
+    updater.version_provider = PackageVersionProvider(
+        fetcher,
+        ApiParser(),
+        cast(GithubReleaseService, _FakeGithub()),
+    )
+    updater.config = _config_for()
+    return updater, downloader
+
+
+def _config_for() -> ConfigLoader:
+    """最小 ConfigLoader：只有 settings.api.base_url 与 hash_algorithm 被实际读取"""
+    settings = SimpleNamespace(
+        api=SimpleNamespace(base_url="https://metadata.test/api/v1/packages"),
+        hash_algorithm="b2",
+    )
+    return cast(
+        ConfigLoader,
+        SimpleNamespace(settings=settings, packages={}),
+    )
+
+
+def _write_pkgbuild(tmp_path: Path, body: str) -> Path:
+    path = tmp_path / "PKGBUILD"
+    path.write_text(body, encoding="utf-8")
+    return path
+
+
+def _qingjian_config() -> PackageConfig:
+    return PackageConfig(
+        name="qingjian",
+        pkgbuild="PKGBUILD",
+        arch=["x86_64"],
+        update_source_url=True,
+    )
+
+
+# ── 版本更新：pkgver/pkgrel/source/校验和全量改写 ────────────────────────────
+
+
+async def test_version_bump_rewrites_pkgver_source_and_checksum(
+    tmp_path: Path,
+) -> None:
+    """0.4.0 → 0.5.0：pkgver 更新、pkgrel 从 3 重置为 1、source_x86_64 换成新
+    URL、b2sums_x86_64 写入真实下载内容的校验和，本地源条目保持不动"""
+    pkgbuild = _write_pkgbuild(tmp_path, _QINGJIAN_PKGBUILD)
+    updater, downloader = _updater(
+        tmp_path,
+        _metadata_body("0.5.0", {"x86_64": _QINGJIAN_V0_5_URL}),
+    )
+
+    assert await updater.update_package("qingjian", _qingjian_config()) is True
+
+    content = pkgbuild.read_text(encoding="utf-8")
+    assert "pkgver=0.5.0" in content
+    assert "pkgrel=1" in content  # 新版本重置 pkgrel，而非沿用旧值 3
+    assert f'source_x86_64=("{_QINGJIAN_V0_5_URL}")' in content
+    assert f"b2sums_x86_64=('{downloader.expected_checksum()}')" in content
+    # 本地源条目不被远程 URL 覆盖
+    assert 'source=("launcher.sh")' in content
+    # 下载请求用的就是 metadata 给出的原始链接（无 download_urls 时回退 urls）
+    assert downloader.requested_urls == {"x86_64": _QINGJIAN_V0_5_URL}
+
+
+async def test_version_bump_multiarche_updates_each_arch(tmp_path: Path) -> None:
+    """双架构包：两个 source_<arch> 与 b2sums_<arch> 各自独立更新，逐架构下载"""
+    pkgbuild = _write_pkgbuild(tmp_path, _SOLOMD_PKGBUILD)
+    x64 = (
+        "https://github.com/zhitongblog/solomd/releases/download/v5.4.9/"
+        "SoloMD_5.4.9_amd64.deb"
+    )
+    arm = (
+        "https://github.com/zhitongblog/solomd/releases/download/v5.4.9/"
+        "SoloMD_5.4.9_arm64.deb"
+    )
+    config = PackageConfig(
+        name="solomd", pkgbuild="PKGBUILD", arch=["x86_64", "aarch64"]
+    )
+    updater, downloader = _updater(
+        tmp_path, _metadata_body("5.4.9", {"x86_64": x64, "aarch64": arm})
+    )
+
+    assert await updater.update_package("solomd", config) is True
+
+    content = pkgbuild.read_text(encoding="utf-8")
+    assert "pkgver=5.4.9" in content
+    assert "pkgrel=1" in content  # 新版本重置 pkgrel，而非沿用旧值 2
+    assert f'source_x86_64=("{x64}")' in content
+    assert f'source_aarch64=("{arm}")' in content
+    assert set(downloader.requested_urls) == {"x86_64", "aarch64"}
+    checksum = downloader.expected_checksum()
+    assert f"b2sums_x86_64=('{checksum}')" in content
+    assert f"b2sums_aarch64=('{checksum}')" in content
+    # LICENSE 的别名条目不被改动
+    assert "LICENSE::https://raw.githubusercontent.com" in content
+
+
+# ── 版本不变：只按哈希变化决定是否自增 pkgrel ─────────────────────────────────
+
+
+async def test_same_version_unchanged_hash_leaves_pkgbuild(
+    tmp_path: Path,
+) -> None:
+    """版本相同且下载内容哈希与 PKGBUILD 一致 → 不写盘（内容逐字节不变）"""
+    checksum = _FakeDownloader().expected_checksum()
+    body = _QINGJIAN_PKGBUILD.replace("1111", checksum)
+    pkgbuild = _write_pkgbuild(tmp_path, body)
+    updater, _downloader = _updater(
+        tmp_path,
+        _metadata_body("0.4.0", {"x86_64": _QINGJIAN_V0_5_URL}),
+    )
+
+    assert await updater.update_package("qingjian", _qingjian_config()) is True
+    assert pkgbuild.read_text(encoding="utf-8") == body
+
+
+async def test_same_version_changed_hash_bumps_pkgrel(tmp_path: Path) -> None:
+    """版本相同但下载内容哈希变了（上游原地覆盖）→ pkgrel 从 3 增至 4 并写入新校验和"""
+    pkgbuild = _write_pkgbuild(tmp_path, _QINGJIAN_PKGBUILD)
+    updater, downloader = _updater(
+        tmp_path,
+        _metadata_body("0.4.0", {"x86_64": _QINGJIAN_V0_5_URL}),
+    )
+
+    assert await updater.update_package("qingjian", _qingjian_config()) is True
+
+    content = pkgbuild.read_text(encoding="utf-8")
+    assert "pkgver=0.4.0" in content  # 版本未变
+    assert "pkgrel=4" in content  # 哈希变化自增
+    assert f"b2sums_x86_64=('{downloader.expected_checksum()}')" in content
+    # 版本未变时不改 source
+    assert "qingjian-0.4.0-linux-x86_64.tar.gz" in content
+
+
+# ── 失败路径：不写坏 PKGBUILD ─────────────────────────────────────────────────
+
+
+async def test_metadata_failure_returns_false_without_touching_pkgbuild(
+    tmp_path: Path,
+) -> None:
+    """metadata 不可用且未配置 GitHub 回退 → 返回 False，PKGBUILD 原样保留"""
+    pkgbuild = _write_pkgbuild(tmp_path, _QINGJIAN_PKGBUILD)
+    updater, downloader = _updater(tmp_path, None)
+
+    assert await updater.update_package("qingjian", _qingjian_config()) is False
+    assert pkgbuild.read_text(encoding="utf-8") == _QINGJIAN_PKGBUILD
+    assert downloader.requested_urls == {}
+
+
+async def test_download_failure_returns_false_without_touching_pkgbuild(
+    tmp_path: Path,
+) -> None:
+    """版本源正常但下载失败 → 返回 False，PKGBUILD 不被改写（无校验和可写）"""
+    pkgbuild = _write_pkgbuild(tmp_path, _QINGJIAN_PKGBUILD)
+    updater, downloader = _updater(
+        tmp_path,
+        _metadata_body("0.5.0", {"x86_64": _QINGJIAN_V0_5_URL}),
+        downloader_fail=True,
+    )
+
+    assert await updater.update_package("qingjian", _qingjian_config()) is False
+    assert pkgbuild.read_text(encoding="utf-8") == _QINGJIAN_PKGBUILD
+    assert downloader.requested_urls == {"x86_64": _QINGJIAN_V0_5_URL}
+
+
+async def test_missing_pkgbuild_returns_false(tmp_path: Path) -> None:
+    """PKGBUILD 不存在 → 返回 False，不发起下载"""
+    config = _qingjian_config()
+    updater, downloader = _updater(
+        tmp_path, _metadata_body("0.5.0", {"x86_64": _QINGJIAN_V0_5_URL})
+    )
+
+    assert await updater.update_package("qingjian", config) is False
+    assert downloader.requested_urls == {}
+
+
+# ── 校验和来源一致性 ──────────────────────────────────────────────────────────
+
+
+def test_expected_checksum_matches_production_hash_path(tmp_path: Path) -> None:
+    """桩下载器写入的字节经真实 calculate_file_hash 计算，与期望值一致。
+
+    确认上面断言的校验和不是手写常量，而是与生产路径同源。
+    """
+    dest = tmp_path / "payload.bin"
+    dest.write_bytes(b"release-bytes")
+    assert calculate_file_hash(dest, "b2") == _FakeDownloader().expected_checksum()
