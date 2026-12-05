@@ -45,6 +45,7 @@ DEFAULT_PACKAGE_NAMES: set[str] = {
     "solomd",
     "qingjian",
     "wechat-devtools-linux",
+    "antigravity-server-beta",
 }
 
 

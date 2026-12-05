@@ -1,0 +1,37 @@
+# Antigravity Tools headless server tarball 解包目录结构快照
+# 来源: antigravity-server-linux-x86_64.tar.gz (v5.0.6-beta.2 / preview)
+# 提取: tar -xzf <tarball> -C snap，再对 snap/ 生成快照
+# 架构: aarch64 变体结构完全一致（已 diff），仅 antigravity-server 二进制架构不同
+# 说明: dist/ 为 Web 控制台静态资源（与 aarch64 包逐字节相同）；WebView2Loader.dll
+#       只出现在桌面版 deb 的 /usr/lib 下，headless tarball 不含
+
+antigravity-server*
+├── dist/
+│   ├── index.html
+│   ├── icon.png
+│   ├── tauri.svg
+│   ├── vite.svg
+│   ├── assets/
+│   │   ├── app-DlWwC3t2.js
+│   │   ├── icon-DG5TW2VG.png
+│   │   ├── index-BCe2W4pT.js
+│   │   ├── index-Bi1uVQX7.css
+│   │   ├── index-WLkd6F1y.js
+│   │   ├── path-Bi_nHxjY.js
+│   │   └── proxylane-mark-C4nvpM-p.svg
+│   ├── font/Effra/
+│   │   ├── Effra-Bold.ttf
+│   │   ├── Effra-ExtraBold.ttf
+│   │   ├── Effra-Medium.ttf
+│   │   ├── Effra-Regular.ttf
+│   │   └── Effra-SemiBold.ttf
+│   ├── images/donate/
+│   │   ├── alipay.png
+│   │   ├── coffee.png
+│   │   └── wechat.png
+│   └── public/            # 与 dist 根下同名资源重复的构建产物
+│       ├── font/Effra/    # (5 个 ttf)
+│       ├── icon.png
+│       ├── images/donate/ # (3 个 png)
+│       ├── tauri.svg
+│       └── vite.svg

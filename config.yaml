@@ -247,6 +247,29 @@ packages:
       assets:
         x86_64: "*x86_64.tar.gz"
 
+  # Antigravity Tools 的 headless 服务版只跟 beta 渠道：上游用滚动 tag `preview`
+  # 持续覆盖同名资产，版本号只出现在 release name 里（tag 恒为 preview）。
+  # github 段规则与 packages.toml 的 antigravity-server-beta 保持一致。
+  antigravity-server-beta:
+    name: antigravity-server-beta
+    pkgbuild: "packages/antigravity-server-bin-beta/PKGBUILD"
+    update_source_url: true
+    enable: true
+    arch:
+      - x86_64
+      - aarch64
+    github:
+      repo: lbjlaq/Antigravity-Manager
+      # 固定滚动 beta 标签，不走 /releases/latest（那会拿到稳定版）
+      tag: preview
+      version:
+        - source: name
+          regex: '\(v(\d+\.\d+\.\d+)-beta\.(\d+)\)'
+          template: "{0}_beta.{1}"
+      assets:
+        x86_64: "*server-linux-x86_64.tar.gz"
+        aarch64: "*server-linux-aarch64.tar.gz"
+
   # VCS 包（source 为 git+https://、校验和 SKIP）：版本取自远端提交，不请求
   # metadata，也不下载产物。repo 须与 PKGBUILD 的 source 一致；short_sha_length
   # 须与 PKGBUILD 中 pkgver() 的 --short= 位数一致，否则每次检查都会判定有新版本。

@@ -215,6 +215,19 @@ _SOURCES: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "antigravity-server-beta": {
+        "file": "antigravity_preview.json",
+        "expected": {
+            # 版本只在 release name 里（tag 恒为 preview），且 pkgver 不允许连字符
+            "version": "5.0.6_beta.2",
+            "urls": {
+                "x86_64": "https://github.com/lbjlaq/Antigravity-Manager/releases/"
+                "download/preview/antigravity-server-linux-x86_64.tar.gz",
+                "aarch64": "https://github.com/lbjlaq/Antigravity-Manager/releases/"
+                "download/preview/antigravity-server-linux-aarch64.tar.gz",
+            },
+        },
+    },
 }
 
 
