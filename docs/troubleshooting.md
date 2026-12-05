@@ -86,13 +86,53 @@ export LD_PRELOAD="/usr/lib/libsystemd.so.0${LD_PRELOAD:+:$LD_PRELOAD}"
 
 ### 服务默认监听 0.0.0.0
 
-`antigravity-server` 不传 `--host` 时绑 `0.0.0.0:8045`。桌面自用或只在本机访问时，
-用环境变量收窄：`ABV_BIND_LOCAL_ONLY=1`（实测日志变为 `Listen: 127.0.0.1:...`）。
-也可以写进启动参数文件：
+`antigravity-server` 不传 `--host` 时绑 `0.0.0.0:8045`，本包的 user unit 也不覆盖它，
+所以直接执行与 `systemctl --user` 启动的默认值一致。这个进程持有 OAuth 令牌、账号数据与
+API Key，对外开放前先确认网络边界。
+
+| 启动方式 | 默认监听 |
+| --- | --- |
+| 直接执行 `antigravity-server-bin-beta` | `0.0.0.0:8045` |
+| 包的 user unit | `0.0.0.0:8045`（不覆盖上游默认） |
+| `docker run -p 8045:8045` | `0.0.0.0`，靠宿主防火墙与端口映射控制 |
+
+### `--host` 单独使用无效
+
+上游 clap 参数解析的缺陷：`-h/--host` 的取值只在**同一条命令行里同时出现 `-p/--port`** 时
+才被采纳。`--host=127.0.0.1`、只写 `--host 127.0.0.1`、只写 `-p 9000`，实测全部落回
+`0.0.0.0:8045`。这也会让参数文件里的单行 `--host` 静默失效。
 
 ```bash
-echo '--host 127.0.0.1' > ~/.config/antigravity-server-bin-beta-flags.conf
+antigravity-server-bin-beta -p 8045 -h 127.0.0.1   # ✓ 成对给才生效
+antigravity-server-bin-beta -h 127.0.0.1           # ✗ 被忽略，仍监听 0.0.0.0
 ```
+
+需要可靠收窄监听时优先用 `ABV_BIND_LOCAL_ONLY=1`（布尔语义，不依赖参数配对）；
+两者同时存在时命令行 `--host` 覆盖环境变量。
+
+验证方法：启动后看日志的 `📍 Listen:` 行，或 `ss -ltn | grep 8045`。
+
+### 让 user unit 只监听本机
+
+unit 不设置监听地址。需要收窄时用 drop-in：
+
+```bash
+systemctl --user edit antigravity-server-bin-beta.service
+```
+
+```ini
+[Service]
+Environment=ABV_BIND_LOCAL_ONLY=1
+```
+
+改完 `systemctl --user daemon-reload && systemctl --user restart antigravity-server-bin-beta.service`，
+`ss -ltn | grep 8045` 应显示 `127.0.0.1:8045`。想改绑具体网卡则用
+`ExecStart=/usr/bin/antigravity-server-bin-beta -p 8045 -h 100.x.y.z`（`-h` 与 `-p` 必须成对）。
+
+### 未登录时服务不运行
+
+user unit 依赖用户会话的 systemd 实例。`loginctl show-user <你> -p Linger` 为 `no` 时，
+登出后实例随之停止。需要开机即运行：`loginctl enable-linger`。
 
 ### 与桌面版包冲突
 
@@ -105,7 +145,7 @@ echo '--host 127.0.0.1' > ~/.config/antigravity-server-bin-beta-flags.conf
 
 ### 修改本地源文件后 hash 不匹配
 
-本地源文件（`.sh`、`.desktop`、`.install`）列入 `source=()` 数组，makepkg 会校验其哈希。修改文件内容但未更新 PKGBUILD 中对应的校验和（如 `b2sums`、`sha512sums`）会导致构建失败。
+本地源文件（`.sh`、`.desktop`、`.service`、`.install`）列入 `source=()` 数组，makepkg 会校验其哈希。修改文件内容但未更新 PKGBUILD 中对应的校验和（如 `b2sums`、`sha512sums`）会导致构建失败。
 
 **处理**：修改本地源文件后必须同步更新 PKGBUILD 中对应的校验和。
 

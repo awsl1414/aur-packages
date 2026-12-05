@@ -8,26 +8,57 @@
 
 ```bash
 paru -S antigravity-server-bin-beta
-antigravity-server-bin-beta          # 前台运行，默认 http://0.0.0.0:8045
+antigravity-server-bin-beta          # 前台运行，默认监听 0.0.0.0:8045
 ```
 
 打开 `http://127.0.0.1:8045` 进控制台。首次启动会在 `~/.antigravity_tools/` 生成数据
 （`accounts.json`、`gui_config.json`、各 SQLite 与 `logs/`），并自动生成 API Key，
 写在 `gui_config.json` 的 `api_key` 字段，控制台里也能看到。
 
-建议常驻时用环境变量把监听收窄到本机（程序默认绑 `0.0.0.0`）：
+### 监听地址
 
-```bash
-ABV_BIND_LOCAL_ONLY=1 antigravity-server-bin-beta
-```
+与上游一致，默认绑 `0.0.0.0:8045`（对局域网开放）。两种收窄方式：
+
+| 方式 | 示例 | 说明 |
+| --- | --- | --- |
+| 环境变量 | `ABV_BIND_LOCAL_ONLY=1 antigravity-server-bin-beta` | 值为 `1`/`true` 时绑 127.0.0.1，其余值或不设都绑 0.0.0.0 |
+| 命令行参数 | `-h 127.0.0.1 -p 8045` | **`-h` 必须与 `-p` 一起给**，只给 `-h` 或 `--host=` 会被上游忽略 |
+
+命令行参数的优先级高于环境变量：同时给 `ABV_BIND_LOCAL_ONLY=1` 和 `--host 0.0.0.0`
+时以命令行为准。要绑到具体网卡（如仅 Tailscale）用 `-h 100.x.y.z -p 8045`。
+
+这个进程持有 OAuth 令牌、账号数据与 API Key，对外开放端口前请确认网络边界。
 
 常用环境变量（上游语义）：`ABV_API_KEY` 固定 API Key、`ABV_BIND_LOCAL_ONLY=1` 只监听
 127.0.0.1、`ABV_DATA_DIR` 指定数据目录、`ABV_MAX_BODY_SIZE` 请求体上限。
-启动参数见 `antigravity-server-bin-beta --help`；需要长期附加的参数（如 `-p 9000`）
-可写进 `${XDG_CONFIG_HOME:-~/.config}/antigravity-server-bin-beta-flags.conf`，每行一个。
 
-`antigravity-server-bin-beta switch` 等子命令切换客户端激活账号；服务本身不注册
-systemd 单元，需要常驻时自行写 unit（`ExecStart=/usr/bin/antigravity-server-bin-beta`）。
+需要长期附加的参数（如换端口）可写进
+`${XDG_CONFIG_HOME:-~/.config}/antigravity-server-bin-beta-flags.conf`，每行一个。
+注意上游只在 `-h` `-p` 成对出现时才认 `--host`，所以监听设置不要只写一行 `--host`。
+
+`antigravity-server-bin-beta switch` 等子命令切换客户端激活账号。
+
+### 常驻运行
+
+包内提供用户级 unit（`/usr/lib/systemd/user/antigravity-server-bin-beta.service`），
+但**安装时不会自动启用**——它一旦 enable 就会开机自启，由你决定是否要它常驻：
+
+```bash
+systemctl --user enable --now antigravity-server-bin-beta.service
+loginctl enable-linger     # 可选：未登录时也保持运行
+```
+
+unit 不覆盖监听地址，行为与直接执行命令一致（`0.0.0.0:8045`）。要只绑本机：
+
+```bash
+systemctl --user edit antigravity-server-bin-beta.service
+```
+```ini
+[Service]
+Environment=ABV_BIND_LOCAL_ONLY=1
+```
+
+日志：`journalctl --user -u antigravity-server-bin-beta -f`。
 
 ## 与上游其他包的关系
 
