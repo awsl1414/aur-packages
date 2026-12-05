@@ -1,17 +1,17 @@
 # Graph Report - aur-packages  (2026-12-05)
 
 ## Corpus Check
-- 310 files · ~169,493 words
+- 310 files · ~169,574 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 77 file(s) not represented in the graph (top: (none) 52, .install 8, .desktop 7)
 
 ## Summary
-- 3694 nodes · 6073 edges · 324 communities (237 shown, 87 thin omitted)
+- 3696 nodes · 6075 edges · 321 communities (239 shown, 82 thin omitted)
 - Extraction: 90% EXTRACTED · 10% INFERRED · 0% AMBIGUOUS · INFERRED: 580 edges (avg confidence: 0.92)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8b36235d`
+- Built from commit: `fcb371e1`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -30,8 +30,8 @@
 - test_package_service.py
 - aur-packages
 - _make_downloader
-- BaseParser
-- packages.py
+- typing
+- test_api_packages.py
 - test_package_service_deb.py
 - _payload
 - AppImage 解包
@@ -66,7 +66,7 @@
 - trae/trae.sh
 - trae-us/trae.sh
 - trae
-- pathlib
+- aur-metadata/tests/test_notifications.py
 - CONTRIBUTING Guide
 - README - AUR Package Auto-Updater
 - linuxqq-nt
@@ -109,7 +109,7 @@
 - package_service.py
 - DebParser
 - get_parser
-- _make_downloader
+- pathlib
 - navicat17-premium-zh-cn package (Chinese Simplified)
 - Trae AI IDE by ByteDance (CDN variants)
 - zen-browser-twilight-bin package (Firefox-based nightly)
@@ -126,14 +126,14 @@
 - _make_fetcher
 - test_package_updater_vcs.py
 - load_packages
-- github_release_service.py
+- package_updater.py
 - z-code.sh
-- test_app_integration.py
+- ApiResponse
 - AUR 包自动更新工具
 - 注释规范
 - Requirement: 设置程序的界面字体与中文显示
 - BaseParser
-- aur-metadata 成员约定
+- test_every_package_has_offline_coverage
 - commit
 - build_deb
 - z-code
@@ -145,7 +145,7 @@
 - with
 - test_rule_deb_parser_version_from_package_head
 - AGENTS.md Setup and Audit
-- load_packages
+- ExtractRule
 - test_app_integration.py
 - aur-metadata
 - init_db
@@ -157,24 +157,23 @@
 - scripts
 - response.py
 - push-to-aur.yml
-- test_package_version_provider.py
-- AppConfig
-- ._log_structure_change
+- _FakeFetcher
+- package_seeder.py
 - test_notifier.py
 - 通用
 - antigravity-server-bin-beta
 - VersionRule
 - Proposal
-- qq.py
+- test_qq_parser.py
 - TestGithubSourceConfig
 - Design
 - generate-srcinfo
 - _zen_parser
 - qingjian-fcitx5-bin
 - Project Setup
-- _FakeAsyncClient
+- test_schedule_failure_does_not_double_alert
 - Requirement: 新增包的采集链路离线验证
-- test_pkgbuild_editor.py
+- .fetch
 - _orca_parser
 - README.md
 - push-to-aur
@@ -237,15 +236,14 @@
 - server.mjs
 - Guide for agents
 - The 26 patterns
+- 任务
 - Installation
 - Harbor Notes
 - Tasks
 - steps
-- 数据模型
+- test_full_pipeline_with_real_schema_and_config
 - Juniper Freight
 - scripts
-- test_rule_deb_parser_version_rule_not_required
-- test_rule_deb_parser_version_from_package_head
 - .claude/CLAUDE.md
 - pnpm-workspace.yaml
 - CLAUDE.local.md
@@ -296,7 +294,6 @@
 - Tasks
 - wechat-devtools.sh
 - wechat-devtools-cli.sh
-- .version_from_package_head
 - Tasks
 - aur-auto-update/tests/test_config.py
 - bt-dualboot-ng/README.md
@@ -318,14 +315,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `3. 流程` --references--> `ParsedPackage`  [INFERRED]
   openspec/changes/add-vcs-package-updates/tasks.md → projects/aur-auto-update/src/aur_auto_update/parsers/api_parser.py
-- `Goals / Non-Goals` --references--> `HashAlgorithmEnum`  [INFERRED]
-  openspec/changes/archive/2026-11-30-add-b2-hash-support/design.md → projects/aur-auto-update/src/aur_auto_update/constants/package.py
 - `3. 更新流程` --references--> `PackageUpdater`  [INFERRED]
   openspec/changes/archive/2026-11-30-add-b2-hash-support/tasks.md → projects/aur-auto-update/src/aur_auto_update/services/package_updater.py
-- `夹具形态` --references--> `build_deb()`  [INFERRED]
-  openspec/changes/add-offline-package-tests/design.md → projects/aur-metadata/tests/fakes.py
+- `3. aur-auto-update 更新链路` --references--> `calculate_file_hash()`  [INFERRED]
+  openspec/changes/add-offline-package-tests/tasks.md → projects/aur-auto-update/src/aur_auto_update/utils/hash.py
 - ``aur-auto-update` 侧的桩边界` --references--> `PKGBUILDEditor`  [INFERRED]
   openspec/changes/add-offline-package-tests/design.md → projects/aur-auto-update/src/aur_auto_update/pkgbuild_editor.py
+- `更新路径` --references--> `PackageVersionProvider`  [INFERRED]
+  openspec/changes/add-vcs-package-updates/design.md → projects/aur-auto-update/src/aur_auto_update/services/package_version_provider.py
 
 ## Import Cycles
 - None detected.
@@ -333,19 +330,23 @@
 ## Hyperedges (group relationships)
 - **makepkg checksum / cache-busting rule cluster** — rules_source_alias_cache, rules_carch_in_source, rules_local_source_hash, rules_rolling_release_checksum, tool_makepkg [INFERRED 0.85]
 
-## Communities (324 total, 87 thin omitted)
+## Communities (321 total, 82 thin omitted)
 
 ### Community 0 - "test_package_seeder.py"
-Cohesion: 0.09
-Nodes (21): PackageConfig, get_parser_types(), _definition_fields(), sync_packages_from_config(), SyncReport, _validate(), _cfg(), _get() (+13 more)
+Cohesion: 0.19
+Nodes (15): sync_packages_from_config(), _cfg(), _get(), test_sync_creates_packages(), test_sync_cron_schedule(), test_sync_disabled_new_package(), test_sync_idempotent(), test_sync_keeps_orphan_packages() (+7 more)
 
 ### Community 1 - "PKGBUILDEditor"
-Cohesion: 0.11
-Nodes (3): PKGBUILDEditor, TestNewlineInjectionGuard, TestPKGBUILDEditorUpdate
+Cohesion: 0.09
+Nodes (6): PKGBUILDEditor, pkgbuild(), TestNewlineInjectionGuard, TestPKGBUILDEditorEdgeCases, TestPKGBUILDEditorGetters, TestPKGBUILDEditorUpdate
 
 ### Community 3 - "test_schedule_service.py"
-Cohesion: 0.09
+Cohesion: 0.07
 Nodes (19): _build_service(), _cfg(), FakeScheduler, _pkg(), _svc(), test_build_trigger_cron(), test_build_trigger_cron_missing_expr_raises(), test_build_trigger_interval_deferred_has_future_start() (+11 more)
+
+### Community 5 - "PackageInfo"
+Cohesion: 0.17
+Nodes (6): `PackageInfo`, `PackageList`, 数据模型, PackageInfo, FakePackageService, FakeScheduleService
 
 ### Community 6 - "test_builtin_channels.py"
 Cohesion: 0.11
@@ -360,44 +361,44 @@ Cohesion: 0.11
 Nodes (19): AUR 打包实践指南, license [官方规范], pkgdesc [官方规范], provides 和 conflicts [推荐实践], Shell 补全 [推荐实践], source 声明 [推荐实践], .SRCINFO [官方规范], 代码质量 [推荐实践] (+11 more)
 
 ### Community 9 - "PackageUpdater"
-Cohesion: 0.09
-Nodes (3): 更新路径, PackageUpdater, _RunState
+Cohesion: 0.07
+Nodes (4): 更新路径, _dispatch(), PackageUpdater, _RunState
 
 ### Community 10 - "ApiParser"
 Cohesion: 0.10
 Nodes (5): ApiParser, TestApiParseDownloadUrls, TestApiParseSuccess, TestApiParseUrls, TestApiParseVersionFailures
 
 ### Community 11 - "json"
-Cohesion: 0.11
-Nodes (19): test_parsed_release_json_roundtrip(), TraeParser, _entry(), _payload(), test_default_region_is_cn(), test_parse_url_download_not_list(), test_parse_url_each_arch(), test_parse_url_region_not_present() (+11 more)
+Cohesion: 0.10
+Nodes (20): test_parsed_release_json_roundtrip(), TraeParser, test_rule_deb_parser_version_rule_not_required(), _entry(), _payload(), test_default_region_is_cn(), test_parse_url_download_not_list(), test_parse_url_each_arch() (+12 more)
 
 ### Community 12 - "test_package_service.py"
-Cohesion: 0.10
-Nodes (22): make_qq_registry(), _service(), test_collect_version_fetch_failure_records_and_raises(), test_collect_version_new_version_inserts_row(), test_collect_version_now_info_has_empty_download_urls(), test_collect_version_now_throttled(), test_collect_version_now_unknown_package(), test_collect_version_parse_failure_records() (+14 more)
+Cohesion: 0.11
+Nodes (19): _service(), test_collect_version_fetch_failure_records_and_raises(), test_collect_version_new_version_inserts_row(), test_collect_version_now_info_has_empty_download_urls(), test_collect_version_now_throttled(), test_collect_version_now_unknown_package(), test_collect_version_persists_snapshot(), test_collect_version_same_version_reuses_row() (+11 more)
 
 ### Community 13 - "aur-packages"
 Cohesion: 0.17
 Nodes (11): Additional Conventions Beyond the Built-in Functions, aur-packages, Skills 的维护入口, 关键约定, 兼容性：对外保守，对内零兼容, 开发命令, 指令文件由 rulesync 生成, 提交规范 (+3 more)
 
 ### Community 14 - "_make_downloader"
-Cohesion: 0.09
-Nodes (10): Downloader, DownloadResult, _FakeDownloader, _parsed(), test_get_checksums_falls_back_to_urls(), test_get_checksums_no_url_skips_arch(), test_get_checksums_partial_arch_without_url_fails(), test_get_checksums_prefers_download_urls() (+2 more)
-
-### Community 15 - "BaseParser"
-Cohesion: 0.12
-Nodes (3): ArchEnum, BaseParser, PackageFileVersionParser
-
-### Community 16 - "packages.py"
 Cohesion: 0.07
-Nodes (30): get_package_service(), get_schedule_service(), get_package(), list_packages(), refresh_package(), reload_packages(), ApiResponse, BizError (+22 more)
+Nodes (13): Downloader, DownloadResult, _make_downloader(), TestBuildBaseArgs, TestStaleFileCleanup, TestUrlSafety, _FakeDownloader, _parsed() (+5 more)
+
+### Community 15 - "typing"
+Cohesion: 0.10
+Nodes (5): ArchEnum, PackageFileVersionParser, RuleDebParser, _validate_expr_syntax(), load_registry_from_db()
+
+### Community 16 - "test_api_packages.py"
+Cohesion: 0.14
+Nodes (19): get_package(), refresh_package(), BizError, ErrorCode, CollectThrottledError, DataNotReadyError, _info(), _svc_pkg() (+11 more)
 
 ### Community 17 - "test_package_service_deb.py"
 Cohesion: 0.12
-Nodes (13): _deb_service(), _DynamicDebParser, _make_deb_package(), _registry(), test_collect_deb_bad_structure_records_and_raises(), test_collect_deb_cross_arch_version_mismatch(), test_collect_deb_dynamic_url_source_failure(), test_collect_deb_dynamic_urls_fetch_text_once() (+5 more)
+Nodes (14): DebControlVersionMixin, _deb_service(), _DynamicDebParser, _make_deb_package(), _registry(), test_collect_deb_bad_structure_records_and_raises(), test_collect_deb_cross_arch_version_mismatch(), test_collect_deb_dynamic_url_source_failure() (+6 more)
 
 ### Community 18 - "_payload"
 Cohesion: 0.10
-Nodes (10): _payload(), test_parse_url_accepts_string_arch(), test_parse_url_loongarch_as_plain_string(), test_parse_url_missing_arm_field(), test_parse_url_non_str_deb_value(), test_parse_url_unsupported_arch(), test_parse_url_x64_as_plain_string(), test_urls_share_single_parse() (+2 more)
+Nodes (8): _FakeAsyncClient, _payload(), test_parse_url_loongarch_as_plain_string(), test_parse_url_missing_arm_field(), test_parse_url_non_str_deb_value(), test_parse_url_unsupported_arch(), test_parse_url_x64_as_plain_string(), test_version_from_package_head_bad_structure()
 
 ### Community 19 - "AppImage 解包"
 Cohesion: 0.33
@@ -420,8 +421,8 @@ Cohesion: 0.40
 Nodes (5): DLAGENTS 自定义下载代理 [推荐实践], 参考, 常见陷阱, 格式与变量, 示例：URL 签名（linuxqq-nt）
 
 ### Community 25 - "models/__init__.py"
-Cohesion: 0.10
-Nodes (6): PackageVersion, Meta, _clean_config_env(), db(), make_package(), qq_response()
+Cohesion: 0.09
+Nodes (8): Package, Meta, PackageVersion, Meta, _clean_config_env(), db(), make_package(), qq_response()
 
 ### Community 27 - "源码编译"
 Cohesion: 0.40
@@ -440,8 +441,8 @@ Cohesion: 0.15
 Nodes (10): _collect(), _fixture(), _package_config(), _patch_qq_signing(), _factory(), handler(), test_pipeline_collects_from_packages_toml(), test_pipeline_records_failure_when_fetch_fails() (+2 more)
 
 ### Community 32 - "test_vcs_version_service.py"
-Cohesion: 0.11
-Nodes (11): VcsVersionService, _FakeHangingProc, _FakeProc, _patch_exec(), test_probe_empty_output_raises(), test_probe_git_missing_raises(), test_probe_matches_branch_ref(), test_probe_nonzero_exit_raises() (+3 more)
+Cohesion: 0.12
+Nodes (10): VcsVersionService, _FakeHangingProc, _FakeProc, _patch_exec(), test_probe_empty_output_raises(), test_probe_matches_branch_ref(), test_probe_nonzero_exit_raises(), test_probe_parses_head_sha() (+2 more)
 
 ### Community 34 - "linuxqq.sh"
 Cohesion: 0.50
@@ -468,7 +469,7 @@ Cohesion: 0.50
 Nodes (3): MOZ_APP_LAUNCHER, zen-browser-twilight.sh script, ZEN_USER_FLAGS
 
 ### Community 41 - "test_base_parser.py"
-Cohesion: 0.13
+Cohesion: 0.11
 Nodes (12): _Concrete, test_cache_bad_json_not_reparsed(), test_cache_hits_same_response_object(), test_cache_invalidates_on_new_response(), test_invalid_json_logged_as_structure_change(), test_log_structure_change_format(), test_log_structure_change_non_str_repr(), test_log_structure_change_snippet_truncated() (+4 more)
 
 ### Community 44 - "test_rule_parser.py"
@@ -487,9 +488,9 @@ Nodes (12): concurrency, cancel-in-progress, group, env, AUR_EMAIL, AUR_USERNAME
 Cohesion: 0.50
 Nodes (3): Feedback, Install, trae
 
-### Community 54 - "pathlib"
-Cohesion: 0.14
-Nodes (3): ArchEnum, HashAlgorithmEnum, _Hash
+### Community 54 - "aur-metadata/tests/test_notifications.py"
+Cohesion: 0.15
+Nodes (8): NotificationChannelConfig, NotificationsConfig, _parse_notifications(), build_notifier(), test_channel_config_type(), test_notifications_absent_disables_alerts(), test_notifications_parsed(), _write_config()
 
 ### Community 59 - "linuxqq-nt"
 Cohesion: 0.50
@@ -528,16 +529,16 @@ Cohesion: 0.16
 Nodes (8): _healthcheck(), _Handler, _serve(), test_healthcheck_fails_on_http_error_status(), test_healthcheck_fails_on_non_zero_business_code(), test_healthcheck_fails_when_body_is_not_our_api(), test_healthcheck_fails_when_nothing_listens(), test_healthcheck_ready_on_business_success()
 
 ### Community 84 - "logging"
-Cohesion: 0.05
-Nodes (20): NotificationsConfig, build_notifier(), BarkChannel, _factory(), build_channels(), Channel, channels_from_env(), _as_bool() (+12 more)
+Cohesion: 0.06
+Nodes (18): BarkChannel, _factory(), build_channels(), Channel, channels_from_env(), _as_bool(), _as_recipients(), EmailChannel (+10 more)
 
 ### Community 85 - "with"
 Cohesion: 0.05
 Nodes (45): name, needs, runs-on, steps, concurrency, cancel-in-progress, group, env (+37 more)
 
 ### Community 86 - "PackageConfig"
-Cohesion: 0.11
-Nodes (3): PackageConfig, TestPackageConfig, TestPackageConfigUnknownArch
+Cohesion: 0.10
+Nodes (4): PackageConfig, TestPackageConfig, TestPackageConfigUnknownArch, _FakeGithub
 
 ### Community 87 - "compare_versions"
 Cohesion: 0.11
@@ -552,8 +553,8 @@ Cohesion: 0.22
 Nodes (9): chrome-sandbox 处理, Electron 应用打包规范, 一、捆绑方案, 三、依赖声明 [官方规范], 为什么不替换成系统 Electron, 二、跨平台产物剪裁 [项目约定], 五、常见失败模式, 启动器与构建选项 (+1 more)
 
 ### Community 90 - "aur-metadata/tests/test_notifications.py"
-Cohesion: 0.06
-Nodes (17): FailureAlertDispatcher, NotifierLike, CollectFailedError, _async_return(), _EmptyNotifier, _Recorder, test_callback_errors_do_not_break_audit(), test_channel_config_type() (+9 more)
+Cohesion: 0.11
+Nodes (8): FailureAlertDispatcher, NotifierLike, _async_return(), _EmptyNotifier, _Recorder, test_dispatcher_is_noop_when_disabled(), test_dispatcher_queues_and_delivers(), test_dispatcher_swallows_notifier_errors()
 
 ### Community 91 - "openspec/config.yaml"
 Cohesion: 0.17
@@ -592,40 +593,40 @@ Cohesion: 0.33
 Nodes (5): PKGBUILD 打包规范（要点）, source 声明, 依赖, 校验和, 版本与字段
 
 ### Community 103 - "aur_metadata/config.py"
-Cohesion: 0.14
-Nodes (13): 关键约束, DatabaseConfig, GithubConfig, HttpConfig, load_config(), NotificationChannelConfig, _parse_notifications(), QQConfig (+5 more)
+Cohesion: 0.11
+Nodes (14): 关键约束, 关键约束, AppConfig, DatabaseConfig, GithubConfig, HttpConfig, load_config(), QQConfig (+6 more)
 
 ### Community 105 - "package_service.py"
 Cohesion: 0.16
 Nodes (12): GithubSourceConfig, _pkg(), _service(), test_fixed_tag_url(), test_forbidden_not_retried(), test_github_headers_and_token(), test_missing_asset_fails(), test_non_retryable_status_fails() (+4 more)
 
 ### Community 106 - "DebParser"
-Cohesion: 0.13
-Nodes (9): DebParser, test_get_parser_deb_with_config(), test_parse_url_from_config(), test_parse_url_unknown_arch_warns_and_none(), test_parse_version_always_none(), test_urls_canonical_keys_passthrough(), test_urls_deb_arch_aliases_normalized(), test_version_from_package_head_bad_structure() (+1 more)
+Cohesion: 0.12
+Nodes (8): DebParser, test_get_parser_deb_with_config(), test_parse_url_from_config(), test_parse_url_unknown_arch_warns_and_none(), test_parse_version_always_none(), test_urls_canonical_keys_passthrough(), test_urls_deb_arch_aliases_normalized(), test_version_from_package_head_bad_structure()
 
 ### Community 107 - "get_parser"
 Cohesion: 0.10
 Nodes (13): get_parser(), test_get_parser_deb_with_urls_config(), test_get_parser_empty_config_is_no_arg(), test_get_parser_returns_new_instance(), test_get_parser_rule_deb_needs_no_version_config(), test_get_parser_rule_invalid_config_raises(), test_get_parser_rule_requires_version_config(), test_get_parser_rule_with_rules_config() (+5 more)
 
-### Community 108 - "_make_downloader"
-Cohesion: 0.13
-Nodes (4): _make_downloader(), TestBuildBaseArgs, TestStaleFileCleanup, TestUrlSafety
+### Community 108 - "pathlib"
+Cohesion: 0.11
+Nodes (5): build_tortoise_config(), get_db_url(), init_db(), _load_schema_sql(), _split_sql()
 
 ### Community 112 - "instruction-creep/base/packages/api/package.json"
 Cohesion: 0.08
 Nodes (31): dependencies, fastify@^5.3.3, kysely@^0.28.2, pg@^8.16.0, @react-email/components@^0.0.41, zod@^4.6.7, devDependencies, @biomejs/biome@^1.9.4 (+23 more)
 
 ### Community 113 - "httpx"
-Cohesion: 0.12
-Nodes (11): Fetcher, _response(), test_extract_message_from_error_body(), test_fetch_text_network_error_retried(), test_fetch_text_no_retry_when_max_retries_zero(), test_fetch_text_permanent_error_no_retry(), test_fetch_text_retryable_exhausted(), test_fetch_text_retryable_then_success() (+3 more)
+Cohesion: 0.13
+Nodes (10): _response(), test_extract_message_from_error_body(), test_fetch_text_network_error_retried(), test_fetch_text_no_retry_when_max_retries_zero(), test_fetch_text_permanent_error_no_retry(), test_fetch_text_retryable_exhausted(), test_fetch_text_retryable_then_success(), test_fetch_text_success() (+2 more)
 
 ### Community 114 - "PackageRegistry"
 Cohesion: 0.15
 Nodes (7): PackageRegistry, _entry(), test_entry_holds_parser_instance(), test_entry_is_frozen(), test_get_hit_and_miss(), test_list_all_returns_copy(), test_replace_all_rebuilds_from_scratch()
 
 ### Community 115 - "._arch_value"
-Cohesion: 0.14
-Nodes (3): FakeParser, test_arch_value_from_enum(), test_arch_value_from_string()
+Cohesion: 0.12
+Nodes (5): BaseParser, FakeParser, make_qq_registry(), test_arch_value_from_enum(), test_arch_value_from_string()
 
 ### Community 116 - "calculate_file_hash"
 Cohesion: 0.22
@@ -652,24 +653,20 @@ Cohesion: 0.10
 Nodes (20): with, assets, cache-dependency-glob, commit_email, commit_message, commit_username, enable-cache, flags (+12 more)
 
 ### Community 122 - "_make_fetcher"
-Cohesion: 0.17
+Cohesion: 0.16
 Nodes (6): _make_fetcher(), test_no_retry_on_client_error_status(), test_retry_exhausted_returns_none(), test_retry_on_503_then_success(), test_retry_transient_then_success(), handler()
-
-### Community 123 - "test_package_updater_vcs.py"
-Cohesion: 0.11
-Nodes (12): `aur-auto-update` 侧的桩边界, Design, 为什么不复用 `test_rule_parser`, 夹具形态, 1. 夹具, 2. aur-metadata 采集链路, 3. aur-auto-update 更新链路, 4. 文档与指令 (+4 more)
 
 ### Community 124 - "load_packages"
 Cohesion: 0.08
 Nodes (22): API 路由文档, 业务码, 列出所有已注册包, 定时采集与数据库, 成功响应, 手动触发采集并落库, 查询指定包的最新版本与下载 URL, 统一响应结构 (+14 more)
 
-### Community 125 - "github_release_service.py"
-Cohesion: 0.10
-Nodes (8): ParsedPackage, _extract_asset_urls(), _extract_version(), GithubReleaseService, PackageVersionProvider, _FakeGithub, _FakeGithub, test_provider_accepts_real_fetcher()
+### Community 125 - "package_updater.py"
+Cohesion: 0.09
+Nodes (13): Fetcher, ParsedPackage, GithubReleaseService, PackageVersionProvider, _FakeGithub, _pkg(), _provider(), test_fallback_failure_returns_none() (+5 more)
 
-### Community 127 - "test_app_integration.py"
-Cohesion: 0.22
-Nodes (4): _config(), _package(), test_lifespan_assembles_services_and_seeds(), test_openapi_version_from_package_metadata()
+### Community 127 - "ApiResponse"
+Cohesion: 0.15
+Nodes (7): list_packages(), reload_packages(), ApiResponse, success(), PackageList, test_api_response_generic_roundtrip(), test_success_envelope()
 
 ### Community 129 - "AUR 包自动更新工具"
 Cohesion: 0.25
@@ -687,17 +684,17 @@ Nodes (10): ADDED Requirements, Purpose, Requirement: 候选窗口的 emoji 显�
 Cohesion: 0.25
 Nodes (7): Capabilities, Impact, Modified Capabilities, New Capabilities, Proposal, What Changes, Why
 
-### Community 133 - "aur-metadata 成员约定"
-Cohesion: 0.33
-Nodes (5): aur-metadata 成员约定, 关键约束, 对外契约, 开发命令, 目录结构
+### Community 133 - "test_every_package_has_offline_coverage"
+Cohesion: 0.09
+Nodes (18): aur-metadata 成员约定, 包更新测试必须离线 mock（metadata 与 auto-update 两侧）, 对外契约, 开发命令, 目录结构, 补离线测试（必做）, 验证, aur-metadata 成员约定 (+10 more)
 
 ### Community 134 - "commit"
 Cohesion: 0.40
 Nodes (5): if, name, needs, runs-on, commit
 
 ### Community 135 - "build_deb"
-Cohesion: 0.11
-Nodes (14): DebParseError, parse_deb_control_version(), _version_from_control_tar(), build_deb(), test_parse_accepts_trailing_bytes(), test_parse_bad_magic(), test_parse_control_member_missing_in_tar(), test_parse_control_name_without_dot_prefix() (+6 more)
+Cohesion: 0.07
+Nodes (23): `aur-auto-update` 侧的桩边界, Design, 为什么不复用 `test_rule_parser`, 夹具形态, DebParseError, normalize_deb_version(), parse_deb_control_version(), _version_from_control_tar() (+15 more)
 
 ### Community 136 - "z-code"
 Cohesion: 0.50
@@ -731,9 +728,9 @@ Nodes (6): arch, enable, name, pkgbuild, update_source_url, linuxqq-nt
 Cohesion: 0.33
 Nodes (6): arch, enable, name, pkgbuild, update_source_url, navicat
 
-### Community 147 - "load_packages"
-Cohesion: 0.19
-Nodes (4): _build_rule(), _build_rules(), _sorted_kinds(), _validate_expr_syntax()
+### Community 147 - "ExtractRule"
+Cohesion: 0.20
+Nodes (4): _build_rule(), _build_rules(), ExtractRule, _sorted_kinds()
 
 ### Community 149 - "test_app_integration.py"
 Cohesion: 0.33
@@ -753,7 +750,7 @@ Nodes (6): trae-sg, arch, enable, name, pkgbuild, update_source_url
 
 ### Community 159 - "aur_auto_update/cli.py"
 Cohesion: 0.07
-Nodes (23): install_dicts(), install_libs(), log(), main(), patch_cloud_protocol_dir(), run_script(), _configure_logging(), _dispatch() (+15 more)
+Nodes (22): install_dicts(), install_libs(), log(), main(), patch_cloud_protocol_dir(), run_script(), _configure_logging(), _format_failure_alert() (+14 more)
 
 ### Community 160 - "test_fetcher_head.py"
 Cohesion: 0.19
@@ -779,9 +776,9 @@ Nodes (6): zen-browser, arch, enable, name, pkgbuild, update_source_url
 Cohesion: 0.20
 Nodes (9): env, AUR_EMAIL, AUR_USERNAME, GIT_AUTHOR_EMAIL, GIT_AUTHOR_NAME, jobs, name, permissions (+1 more)
 
-### Community 166 - "test_package_version_provider.py"
-Cohesion: 0.18
-Nodes (8): _FakeFetcher, _pkg(), _provider(), test_fallback_failure_returns_none(), test_metadata_failure_falls_back_when_github_configured(), test_metadata_parse_failure_falls_back(), test_metadata_success_skips_github(), test_non_github_package_does_not_fall_back()
+### Community 167 - "package_seeder.py"
+Cohesion: 0.15
+Nodes (5): PackageConfig, get_parser_types(), _definition_fields(), SyncReport, _validate()
 
 ### Community 169 - "test_notifier.py"
 Cohesion: 0.21
@@ -792,8 +789,8 @@ Cohesion: 0.25
 Nodes (8): deb 数据层压缩格式不固定, source 校验和字段按算法分开，不能混用, 上游启动脚本用 BASH_SOURCE 推导根目录, 修改本地源文件后 hash 不匹配, 通用, 配置了告警却收不到, 预编译包删掉 unpacked 目录后留下空目录, 验证 GUI 时不要只按窗口标题查
 
 ### Community 171 - "antigravity-server-bin-beta"
-Cohesion: 0.25
-Nodes (7): antigravity-server-bin-beta, Feedback, Install, 与上游其他包的关系, 常驻运行, 打包说明, 监听地址
+Cohesion: 0.22
+Nodes (8): antigravity-server-bin-beta, Feedback, Install, 与上游其他包的关系, 常驻运行, 打包说明, 登录密码, 监听地址
 
 ### Community 172 - "VersionRule"
 Cohesion: 0.17
@@ -803,9 +800,9 @@ Nodes (4): _describe_http_error(), _attempt(), _is_retryable(), _with_github_aut
 Cohesion: 0.25
 Nodes (7): Capabilities, Impact, Modified Capabilities, New Capabilities, Proposal, What Changes, Why
 
-### Community 174 - "qq.py"
-Cohesion: 0.14
-Nodes (4): DebControlVersionMixin, QQParser, RuleDebParser, test_sign_url_reuses_cache_within_ttl()
+### Community 174 - "test_qq_parser.py"
+Cohesion: 0.10
+Nodes (4): QQParser, test_parse_url_accepts_string_arch(), test_sign_url_reuses_cache_within_ttl(), test_urls_share_single_parse()
 
 ### Community 176 - "Design"
 Cohesion: 0.29
@@ -826,6 +823,10 @@ Nodes (6): qingjian-fcitx5-bin, arch, enable, name, pkgbuild, update_source_url
 ### Community 180 - "Project Setup"
 Cohesion: 0.40
 Nodes (4): 与版本约束的配合, 判断标准, 发现弃用代码时, 禁止使用弃用功能
+
+### Community 181 - "test_schedule_failure_does_not_double_alert"
+Cohesion: 0.14
+Nodes (5): CollectFailedError, test_callback_errors_do_not_break_audit(), test_failure_alert_callback_invoked_on_audit_failure(), test_schedule_failure_does_not_double_alert(), collect_version()
 
 ### Community 182 - "Requirement: 新增包的采集链路离线验证"
 Cohesion: 0.18
@@ -852,8 +853,8 @@ Cohesion: 0.40
 Nodes (4): 使用 3.13+ 语法, 基本规则, 类型检查, 类型注解规范
 
 ### Community 189 - "aur_metadata/cli.py"
-Cohesion: 0.09
-Nodes (14): _app_version(), _configure_logging(), create_app(), _debug_extract(), _run(), lifespan(), main(), build_tortoise_config() (+6 more)
+Cohesion: 0.10
+Nodes (13): _app_version(), _configure_logging(), create_app(), _debug_extract(), _run(), lifespan(), main(), close_db() (+5 more)
 
 ### Community 190 - "Repo Evals"
 Cohesion: 0.50
@@ -898,6 +899,10 @@ Nodes (3): Electron 应用打包, 一律捆绑上游运行时, 捆绑方案的�
 ### Community 203 - "trae"
 Cohesion: 0.50
 Nodes (8): steps, steps, steps, steps, id, name, run, uses
+
+### Community 204 - "._add_schedule"
+Cohesion: 0.09
+Nodes (5): get_package_service(), get_schedule_service(), _parse_package_id(), ScheduleService, _task_id()
 
 ### Community 205 - "trae-sg"
 Cohesion: 0.29
@@ -972,8 +977,8 @@ Cohesion: 0.17
 Nodes (12): dependencies, better-sqlite3@^11.9.1, name, private, scripts, check, deploy, dev (+4 more)
 
 ### Community 233 - "PackageService"
-Cohesion: 0.06
-Nodes (9): Package, Meta, PackageEntry, PackageInfo, PackageService, _utcnow(), _VersionSnapshot, load_registry_from_db() (+1 more)
+Cohesion: 0.07
+Nodes (7): PackageEntry, PackageNotFoundError, PackageService, _utcnow(), _VersionSnapshot, test_collect_version_parse_failure_records(), test_get_info_urls_aligns_with_current_archs()
 
 ### Community 234 - "aur_auto_update/services/__init__.py"
 Cohesion: 0.17
@@ -1020,8 +1025,8 @@ Cohesion: 0.20
 Nodes (9): Comments for maintainers, Common anti-patterns, Emphasis for critical rules, Harness restatements to delete, Keep in root, Move out of root, Prefer a path over a description, Root Content Guidance (+1 more)
 
 ### Community 245 - "test_package_updater_flow.py"
-Cohesion: 0.14
-Nodes (14): _config_for(), _FakeFetcher, _metadata_body(), _qingjian_config(), test_download_failure_returns_false_without_touching_pkgbuild(), test_expected_checksum_matches_production_hash_path(), test_metadata_failure_returns_false_without_touching_pkgbuild(), test_missing_pkgbuild_returns_false() (+6 more)
+Cohesion: 0.11
+Nodes (15): _config_for(), _FakeDownloader, _FakeFetcher, _metadata_body(), _qingjian_config(), test_download_failure_returns_false_without_touching_pkgbuild(), test_expected_checksum_matches_production_hash_path(), test_metadata_failure_returns_false_without_touching_pkgbuild() (+7 more)
 
 ### Community 246 - "humanizer/package.json"
 Cohesion: 0.22
@@ -1063,6 +1068,10 @@ Nodes (6): Editing the skill, Guide for agents, Key files, Rules for changes, Wh
 Cohesion: 0.29
 Nodes (7): A. Staging instead of stating, B. Rhythm by rule, C. Inflation and borrowed authority, D. Formatting by rule, E. Leftovers from the chat and the draft, F. Writing for the wrong reader, The 26 patterns
 
+### Community 256 - "任务"
+Cohesion: 0.29
+Nodes (6): 1. 夹具, 2. aur-metadata 采集链路, 3. aur-auto-update 更新链路, 4. 文档与指令, 5. 验证, 任务
+
 ### Community 257 - "Installation"
 Cohesion: 0.33
 Nodes (6): Claude.ai and Claude Desktop, Claude Code, Codex, Installation, Other agents, pi
@@ -1078,10 +1087,6 @@ Nodes (5): 1. 依赖声明, 2. 文档, 3. 产物同步, 4. 验证, Tasks
 ### Community 261 - "steps"
 Cohesion: 0.36
 Nodes (9): steps, steps, steps, id, name, run, uses, working-directory (+1 more)
-
-### Community 262 - "数据模型"
-Cohesion: 0.67
-Nodes (3): `PackageInfo`, `PackageList`, 数据模型
 
 ### Community 263 - "Juniper Freight"
 Cohesion: 0.50
@@ -1160,16 +1165,16 @@ Cohesion: 0.22
 Nodes (8): ADDED Requirements, Purpose, Requirement: 下载与缓存位置解耦, Requirement: 声明签名所需的构建依赖, Scenario: 已缓存归档, Scenario: 检查构建元数据, Scenario: 缓存未命中且存在同名脚本, Spec Delta
 
 ### Community 296 - "response.py"
-Cohesion: 0.09
-Nodes (13): _envelope(), register_exception_handlers(), _handle_biz_error(), _handle_unhandled(), _handle_validation_error(), _client_with(), test_api_response_generic_roundtrip(), test_biz_error_carries_code_and_message() (+5 more)
+Cohesion: 0.10
+Nodes (13): _envelope(), register_exception_handlers(), _handle_biz_error(), _handle_unhandled(), _handle_validation_error(), _client_with(), endpoint(), test_biz_error_carries_code_and_message() (+5 more)
 
 ### Community 298 - "vcs_version_service.py"
-Cohesion: 0.25
-Nodes (3): _parse_sha(), VcsVersionError, probe()
+Cohesion: 0.18
+Nodes (4): _parse_sha(), VcsVersionError, probe(), test_probe_git_missing_raises()
 
 ### Community 300 - "FakeFetcher"
-Cohesion: 0.07
-Nodes (24): 包更新测试必须离线 mock（metadata 与 auto-update 两侧）, 补离线测试（必做）, 验证, Capabilities, Impact, Modified Capabilities, New Capabilities, Proposal (+16 more)
+Cohesion: 0.12
+Nodes (10): Capabilities, Impact, Modified Capabilities, New Capabilities, Proposal, What Changes, Why, 包采集测试（离线） (+2 more)
 
 ### Community 301 - "Design"
 Cohesion: 0.25
@@ -1228,8 +1233,8 @@ Cohesion: 0.29
 Nodes (6): Context, Decisions, Design, Goals / Non-Goals, Migration Plan, Risks / Trade-offs
 
 ### Community 317 - ".get_checksum"
-Cohesion: 0.09
-Nodes (14): Context, Decisions, Design, Goals / Non-Goals, Migration Plan, Risks / Trade-offs, 1. 算法与配置层, 2. PKGBUILD 读写层 (+6 more)
+Cohesion: 0.08
+Nodes (16): Context, Decisions, Design, Goals / Non-Goals, Migration Plan, Risks / Trade-offs, 1. 算法与配置层, 2. PKGBUILD 读写层 (+8 more)
 
 ### Community 318 - "wechat-devtools-linux"
 Cohesion: 0.29
@@ -1276,32 +1281,32 @@ Cohesion: 0.40
 Nodes (4): 1. Zen Twilight 探针权限, 2. Navicat 缓存和 launcher 依赖, 3. RustMusic 固定许可证来源, Tasks
 
 ### Community 336 - "Antigravity headless 服务版（antigravity-server-bin-beta）"
-Cohesion: 0.25
-Nodes (8): Antigravity headless 服务版（antigravity-server-bin-beta）, `--host` 单独使用无效, Web 控制台 404，只有 API 能通, 与桌面版包冲突, 服务默认监听 0.0.0.0, 未登录时服务不运行, 让 user unit 只监听本机, 误以为 headless 不需要 GTK / WebKit
+Cohesion: 0.22
+Nodes (9): Antigravity headless 服务版（antigravity-server-bin-beta）, `--host` 单独使用无效, Web 控制台 404，只有 API 能通, 与桌面版包冲突, 找不到 Web 控制台登录密码, 服务默认监听 0.0.0.0, 未登录时服务不运行, 让 user unit 只监听本机 (+1 more)
 
 ### Community 337 - "版本 [官方规范]"
 Cohesion: 0.50
 Nodes (4): epoch, pkgrel, pkgver, 版本 [官方规范]
 
 ## Knowledge Gaps
-- **43 isolated node(s):** `AG_USER_FLAGS`, `ABV_DIST_PATH`, `aria2c Multi-threaded Downloader`, `namcap PKGBUILD Linter`, `uv Package Manager` (+38 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2027 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **87 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **43 isolated node(s):** `aria2c Multi-threaded Downloader`, `namcap PKGBUILD Linter`, `uv Package Manager`, `Conventional Commits Standard`, `linuxqq-nt Package` (+38 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2029 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **82 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `PKGBUILDEditor` connect `PKGBUILDEditor` to `._update_source_field`, `Path`, `TestVcsPkgverHelpers`, `PackageUpdater`, `pathlib`, `test_pkgbuild_editor.py`, `test_package_updater_vcs.py`, `.get_checksum`?**
-  _High betweenness centrality (0.045) - this node is a cross-community bridge._
+- **Why does `PKGBUILDEditor` connect `PKGBUILDEditor` to `._update_source_field`, `Path`, `TestVcsPkgverHelpers`, `build_deb`, `PackageUpdater`, `package_updater.py`, `.get_checksum`?**
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Are the 8 inferred relationships involving `PKGBUILDEditor` (e.g. with ``aur-auto-update` 侧的桩边界` and `TestNewlineInjectionGuard`) actually correct?**
   _`PKGBUILDEditor` has 8 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `AG_USER_FLAGS`, `ABV_DIST_PATH`, `aria2c Multi-threaded Downloader` to the rest of the system?**
+- **What connects `aria2c Multi-threaded Downloader`, `namcap PKGBUILD Linter`, `uv Package Manager` to the rest of the system?**
   _43 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `test_package_seeder.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.08686868686868687 - nodes in this community are weakly interconnected._
-- **Why does `calculate_file_hash()` connect `test_package_updater_vcs.py` to `PackageUpdater`, `FakeFetcher`, `_build_rule`, `test_package_updater_flow.py`, `pathlib`?**
-  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+- **Should `PKGBUILDEditor` be split into smaller, more focused modules?**
+  _Cohesion score 0.09358974358974359 - nodes in this community are weakly interconnected._
+- **Why does `calculate_file_hash()` connect `test_package_updater_vcs.py` to `任务`, `test_every_package_has_offline_coverage`, `build_deb`, `PackageUpdater`, `_build_rule`, `test_package_updater_flow.py`, `.get_checksum`, `package_updater.py`?**
+  _High betweenness centrality (0.025) - this node is a cross-community bridge._
 - **Are the 18 inferred relationships involving `PackageService` (e.g. with `What Changes` and `get_package_service()`) actually correct?**
   _`PackageService` has 18 INFERRED edges - model-reasoned connections that need verification._
-- **Should `PKGBUILDEditor` be split into smaller, more focused modules?**
-  _Cohesion score 0.1092436974789916 - nodes in this community are weakly interconnected._
+- **Should `test_schedule_service.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.07467532467532467 - nodes in this community are weakly interconnected._
