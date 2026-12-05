@@ -399,6 +399,24 @@ source_x86_64=("https://cdn.example.com/4.0.0/app-4.0.0.deb")
 **URL 不能套用 pkgver**：source 里的 tag 与文件名保持上游连字符形式。本仓库规定 source
 写完整字面 URL（含 shell 变量的 URL 会被 updater 跳过更新），所以两者本来就是分开写的。
 
+### 只跟预发布渠道的包 [项目约定]
+
+上游有时用**滚动 tag 覆盖发布**某个渠道（如 Antigravity 的 `preview` 始终指向最新 beta），
+同时另发稳定版。这类包不要用 `/releases/latest`：它只返回稳定版，与「只跟 beta」的意图相反。
+直接固定渠道 tag，版本从 release name 里取——tag 本身不含版本，不能当 `pkgver`。
+
+```toml
+# packages.toml：tag 恒为 preview，版本号只在 name 里
+fetch_url = "https://api.github.com/repos/OWNER/REPO/releases/tags/preview"
+[packages.parser_config.version]
+kind = "jmespath"
+expr = "name"                                  # "… (v5.0.6-beta.2)"
+regex = '\(v(\d+\.\d+\.\d+)-beta\.(\d+)\)'
+template = "{0}_beta.{1}"                      # → 5.0.6_beta.2
+```
+
+按这种方式拿到的版本天然是渠道内的最新发布，不需要再判断 `prerelease` 标志。
+
 ---
 
 ## Electron 直装（tarball）

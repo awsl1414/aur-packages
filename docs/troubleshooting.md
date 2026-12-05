@@ -65,6 +65,42 @@ export LD_PRELOAD="/usr/lib/libsystemd.so.0${LD_PRELOAD:+:$LD_PRELOAD}"
 
 ---
 
+## Antigravity headless 服务版（antigravity-server-bin-beta）
+
+### Web 控制台 404，只有 API 能通
+
+上游 `antigravity-server` 按 **exe 相对路径** `../share/antigravity/dist` 找前端资源，找不到时
+只打一条 warning 就退化成纯 API 代理：`/health` 与 `/v1` 正常，`/` 返回 404。
+
+**处理**：本包启动器已设置 `ABV_DIST_PATH=/opt/antigravity-server-bin-beta/dist`。若看到
+`未找到前端静态资源目录 (dist)`，先确认 `dist/` 随包安装；自行改过安装布局时要同步改
+`launcher.sh` 里这个变量。
+
+### 误以为 headless 不需要 GTK / WebKit
+
+`antigravity-server` 与桌面版由同一条 Tauri + WebKitGTK 构建链产出，`readelf -d` 的 NEEDED
+含 `libwebkit2gtk-4.1.so.0`、`libgtk-3.so.0`、`libsoup-3.0.so.0` 等。「headless」只表示
+不开窗口，动态加载器在进程启动时就要解析这些库。删掉 `depends` 会直接启动失败
+(`error while loading shared libraries`)，不要把 `namcap` 的 "may not be needed" 告警当成
+可以移除的依据。
+
+### 服务默认监听 0.0.0.0
+
+`antigravity-server` 不传 `--host` 时绑 `0.0.0.0:8045`。桌面自用或只在本机访问时，
+用环境变量收窄：`ABV_BIND_LOCAL_ONLY=1`（实测日志变为 `Listen: 127.0.0.1:...`）。
+也可以写进启动参数文件：
+
+```bash
+echo '--host 127.0.0.1' > ~/.config/antigravity-server-bin-beta-flags.conf
+```
+
+### 与桌面版包冲突
+
+`antigravity-tools-bin`（GUI 版）解包后同样提供 `/usr/bin/antigravity-server`，与本包抢同一
+路径，两者互相 `conflicts`。装本包前先移除桌面版，或反过来——不要指望共存。
+
+---
+
 ## 通用
 
 ### 修改本地源文件后 hash 不匹配
