@@ -134,6 +134,20 @@ Environment=ABV_BIND_LOCAL_ONLY=1
 user unit 依赖用户会话的 systemd 实例。`loginctl show-user <你> -p Linger` 为 `no` 时，
 登出后实例随之停止。需要开机即运行：`loginctl enable-linger`。
 
+### 找不到 Web 控制台登录密码
+
+密码就是 API Key，存放在 `~/.antigravity_tools/gui_config.json` 的 `proxy.api_key`：
+
+```bash
+jq -r '.proxy.api_key' ~/.antigravity_tools/gui_config.json
+```
+
+三个容易误判的点：
+
+- 字段在 `proxy` 子表下，不在顶层；`admin_password` 为 `null` 表示「与 API Key 相同」
+- 日志只打印 `🔑 Current API Key: set`，从不输出明文，所以 journalctl 里查不到值
+- `GET /` 恒为 200，控制台页面本身不挡未登录访问；认证作用在 `/v1` 接口
+
 ### 与桌面版包冲突
 
 `antigravity-tools-bin`（GUI 版）解包后同样提供 `/usr/bin/antigravity-server`，与本包抢同一

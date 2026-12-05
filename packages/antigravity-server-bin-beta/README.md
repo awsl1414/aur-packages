@@ -12,8 +12,23 @@ antigravity-server-bin-beta          # 前台运行，默认监听 0.0.0.0:8045
 ```
 
 打开 `http://127.0.0.1:8045` 进控制台。首次启动会在 `~/.antigravity_tools/` 生成数据
-（`accounts.json`、`gui_config.json`、各 SQLite 与 `logs/`），并自动生成 API Key，
-写在 `gui_config.json` 的 `api_key` 字段，控制台里也能看到。
+（`accounts.json`、`gui_config.json`、各 SQLite 与 `logs/`），并自动生成 API Key。
+
+### 登录密码
+
+Web 控制台密码**就是 API Key**（启动日志的 `🔐 Web UI Password: (Same as API Key)`）。
+它不打印在日志里，存在 `gui_config.json` 的 `proxy.api_key`（`admin_password` 为 `null`
+时即表示两者相同）：
+
+```bash
+jq -r '.proxy.api_key' ~/.antigravity_tools/gui_config.json
+```
+
+想自己固定，用环境变量覆盖（unit 里 `Environment=ABV_API_KEY=...`）：
+`ABV_API_KEY='你的密码' antigravity-server-bin-beta`。
+
+注意控制台的静态页面本身不做登录校验（`GET /` 恒为 200），认证作用在 `/v1` 接口上；
+API 调用带 `Authorization: Bearer <api_key>`。
 
 ### 监听地址
 
