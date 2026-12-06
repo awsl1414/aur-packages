@@ -32,6 +32,8 @@ parser_type = "qq"
 fetch_url = "https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json"
 archs = ["x86_64", "aarch64", "loong64"]
 interval_seconds = 14400
+# 安装包在腾讯国内 CDN，境外 CI 下载慢且需要先签名：由本服务下载计算
+compute_hashes = true
 
 [packages.parser_config.url]
 x86_64 = { kind = "jmespath", expr = "Linux.x64DownloadUrl.deb || Linux.x64DownloadUrl" }
@@ -83,6 +85,8 @@ parser_type = "trae"
 fetch_url = "https://icube-normal.trae.ai/icube/api/v1/native/version/trae/latest"
 archs = ["x86_64", "aarch64"]
 interval_seconds = 14400
+# region=cn 的下载地址在 lf-cdn.trae.com.cn：境外 CI 下载慢，由本服务计算
+compute_hashes = true
 
 [packages.parser_config]
 region = "cn"
@@ -115,6 +119,8 @@ parser_type = "trae"
 fetch_url = "https://api.trae.cn/icube/api/v1/native/version/trae/cn/latest"
 archs = ["x86_64", "aarch64"]
 interval_seconds = 14400
+# 上游在国内（api.trae.cn / lf-cdn.trae.com.cn）：由本服务下载计算
+compute_hashes = true
 
 [packages.parser_config]
 region = "cn"
@@ -162,6 +168,8 @@ parser_type = "rule-deb"
 fetch_url = "https://zcode.z.ai/cn"
 archs = ["x86_64", "aarch64"]
 interval_seconds = 14400
+# 上游 zcode.z.ai 在国内：由本服务下载计算
+compute_hashes = true
 
 [packages.parser_config.url.x86_64]
 kind = "re"

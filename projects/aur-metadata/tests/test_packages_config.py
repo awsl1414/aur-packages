@@ -63,6 +63,14 @@ def test_load_default_packages_file() -> None:
     assert set(solomd.parser_config["url"]) == {"x86_64", "aarch64"}
     assert "_amd64.deb" in solomd.parser_config["url"]["x86_64"]["expr"]
     assert "_arm64.deb" in solomd.parser_config["url"]["aarch64"]["expr"]
+    # 上游在国内、境外 CI 下载慢的包才在服务端算校验和；其余包漏改或误开
+    # 都会让校验和来源与预期不符（误开还会让服务每轮采集都下载安装包）
+    assert {p.name for p in packages if p.compute_hashes} == {
+        "qq",
+        "trae",
+        "trae-cn",
+        "zcode",
+    }
 
 
 def test_load_rejects_missing_packages_key(tmp_path: Path) -> None:

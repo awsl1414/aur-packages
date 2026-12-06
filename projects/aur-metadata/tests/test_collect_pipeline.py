@@ -256,12 +256,18 @@ def _package_config(name: str) -> PackageConfig:
     return next(p for p in packages if p.name == name)
 
 
-async def _collect(name: str, source: dict[str, Any]) -> PackageService:
+async def _collect(
+    name: str,
+    source: dict[str, Any],
+    hashes: dict[str, dict[str, str] | None] | None = None,
+) -> PackageService:
     """按真实包定义播种 → 加载 registry → 用真实响应构造服务并采集一次"""
     config = _package_config(name)
     await sync_packages_from_config([config])
     registry, _pkgs = await load_registry_from_db(_APP_CONFIG)
-    fetcher = FakeFetcher(text=_fixture(source["file"]), head=source.get("head")).as_fetcher()
+    fetcher = FakeFetcher(
+        text=_fixture(source["file"]), head=source.get("head"), hashes=hashes
+    ).as_fetcher()
     service = PackageService(fetcher, registry)
     await service.collect_version(name)
     return service
@@ -280,6 +286,37 @@ async def test_pipeline_collects_from_packages_toml(
     row: PackageVersion = await PackageVersion.get(package__name=name, status="success")
     assert row.version == source["expected"]["version"]
     assert json.loads(row.urls) == source["expected"]["urls"]
+
+
+@pytest.mark.usefixtures("db")
+@pytest.mark.parametrize("name", ["qq", "trae", "trae-cn", "zcode"])
+async def test_pipeline_persists_server_side_hashes(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """compute_hashes=true 的包：真实配置驱动的采集路径必须把校验和落进快照。
+
+    FakeFetcher 按下载 URL 供值，断言的是「配置开关 → 注册表 → 下载并落库」
+    整条链路；只测开关字段本身无法发现注册表透传或落库环节漏接。
+    """
+    _patch_qq_signing(monkeypatch, sign_fails=False)
+    source: dict[str, Any] = _SOURCES[name]
+    expected: dict[str, str] = {"b2": "ab" * 32, "sha512": "cd" * 64}
+    # QQ 先经 resolve_raw_url 签名再下载，FakeFetcher 按 URL 精确匹配，
+    # 故键取签名后的地址（见 _patch_qq_signing 的 mock 返回值）
+    download_urls: list[str] = (
+        ["https://signed.invalid/x.deb"]
+        if name == "qq"
+        else list(source["expected"]["urls"].values())
+    )
+    hashes: dict[str, dict[str, str] | None] = {
+        url: expected for url in download_urls
+    }
+    await _collect(name, source, hashes=hashes)
+
+    row: PackageVersion = await PackageVersion.get(package__name=name, status="success")
+    assert json.loads(row.hashes) == {
+        arch: expected for arch in source["expected"]["urls"]
+    }
 
 
 @pytest.mark.usefixtures("db")
