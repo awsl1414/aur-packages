@@ -90,6 +90,10 @@ uv run ty check projects/
 `docs/adding-a-package.md` 为唯一来源，不在其他文件重复。支持 skill 的工具可直接用
 `/aur-package-onboarding` 走同一流程。
 
+**校验和计算位置**：新包的获取渠道是 GitHub Releases 或 PyPI 时，校验和一律由
+`aur-auto-update` 在 CI 侧下载计算，`packages.toml` 里显式写 `compute_hashes = false`；
+其他渠道（国内上游、自有 CDN、需鉴权下载等）不要自行决定，先问用户在哪一侧计算，得到答复再写配置。
+
 ## 提交规范
 
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/)，由 `.githooks/commit-msg` 校验；

@@ -33,6 +33,7 @@ Electron 包一律捆绑上游运行时，装 `/opt/<AppName>/`，不用系统 `
 ## 3. 注册并对齐采集与更新
 
 - 参照 `docs/adding-a-package.md` 添加 `projects/aur-metadata/configs/packages.toml` 和 `config.yaml` 条目。对照 PKGBUILD 的架构、版本映射和资产选择，检查 `projects/aur-metadata/tests/fakes.py` 等受影响的包集合断言；按 `CONTRIBUTING.md` 处理服务版本与锁文件。
+- 校验和计算位置：获取渠道是 GitHub Releases 或 PyPI 时写 `compute_hashes = false`（上游与 CI 同在境外）；其他渠道不要自行决定，先问用户在哪一侧计算，得到答复再写配置。
 - 用 `uv run --package aur-metadata aur-metadata debug-extract <包名>` 核对采集结果，用 `uv run --package aur-auto-update aur-auto-update --list` 确认 updater 注册。如有 GitHub 回退，用同一个 release 样本核对选中的资产；`github.assets` 不是 glob，只支持精确名或前导 `*` 的后缀匹配。用同后缀的候选资产检查两条规则是否可能选到不同文件。
 - 分别记录本地试采集、回退路径和已部署 API 快照。本地解析或回退成功不能证明生产服务已注册；未测试的路径标为未验证。
 
