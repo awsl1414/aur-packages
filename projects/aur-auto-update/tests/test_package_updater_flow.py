@@ -14,7 +14,7 @@ import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 from aur_auto_update.config import ConfigLoader, PackageConfig
 from aur_auto_update.fetcher import Fetcher
@@ -121,26 +121,25 @@ def _metadata_body(
     urls: dict[str, str],
     download_urls: dict[str, str] | None = None,
     hashes: dict[str, dict[str, str]] | None = None,
+    hashes_expected: bool | None = None,
 ) -> str:
     """构造 metadata API 的成功响应。
 
     ``download_urls`` 缺省为 urls（无鉴权源时两者一致）；传 ``{}`` 模拟 refresh
     路径不提供实时链接、消费方回退 urls 的场景。``hashes`` 缺省为 null，模拟
-    服务端未计算校验和（包未声明 ``compute_hashes``）。
+    服务端未计算校验和（包未声明 ``compute_hashes``）。``hashes_expected`` 为
+    None 时不写该字段，模拟旧服务端。
     """
-    return json.dumps(
-        {
-            "code": 0,
-            "message": "ok",
-            "data": {
-                "name": "pkg",
-                "version": version,
-                "urls": urls,
-                "download_urls": urls if download_urls is None else download_urls,
-                "hashes": hashes,
-            },
-        }
-    )
+    data: dict[str, Any] = {
+        "name": "pkg",
+        "version": version,
+        "urls": urls,
+        "download_urls": urls if download_urls is None else download_urls,
+        "hashes": hashes,
+    }
+    if hashes_expected is not None:
+        data["hashes_expected"] = hashes_expected
+    return json.dumps({"code": 0, "message": "ok", "data": data})
 
 
 def _updater(
@@ -475,3 +474,88 @@ async def test_server_hashes_missing_arch_downloads_only_that_arch(
     assert "b2sums_x86_64=('srv-b2-x')" in content
     assert f"b2sums_aarch64=('{local}')" in content
     assert downloader.requested_urls == {"aarch64": arm}
+
+
+# ── 有值即用：版本未变 / 版本降级也走服务端值，不再强制下载 ──────────────────────
+
+
+async def test_same_version_server_hash_unchanged_leaves_pkgbuild(
+    tmp_path: Path,
+) -> None:
+    """版本相同且服务端值等于 PKGBUILD 现值 → 不写盘、不下载安装包"""
+    body = _QINGJIAN_PKGBUILD.replace("1111", "srv-b2-x")
+    pkgbuild = _write_pkgbuild(tmp_path, body)
+    updater, downloader = _updater(
+        tmp_path,
+        _metadata_body(
+            "0.4.0",
+            {"x86_64": _QINGJIAN_V0_5_URL},
+            hashes={"x86_64": {"b2": "srv-b2-x"}},
+            hashes_expected=True,
+        ),
+    )
+
+    assert await updater.update_package("qingjian", _qingjian_config()) is True
+    assert pkgbuild.read_text(encoding="utf-8") == body
+    assert downloader.requested_urls == {}
+
+
+async def test_same_version_server_hash_changed_bumps_pkgrel(
+    tmp_path: Path,
+) -> None:
+    """版本相同但服务端值不同于 PKGBUILD 现值 → 采用服务端值自增 pkgrel，不下载"""
+    pkgbuild = _write_pkgbuild(tmp_path, _QINGJIAN_PKGBUILD)
+    updater, downloader = _updater(
+        tmp_path,
+        _metadata_body(
+            "0.4.0",
+            {"x86_64": _QINGJIAN_V0_5_URL},
+            hashes={"x86_64": {"b2": "srv-b2-x"}},
+            hashes_expected=True,
+        ),
+    )
+
+    assert await updater.update_package("qingjian", _qingjian_config()) is True
+
+    content = pkgbuild.read_text(encoding="utf-8")
+    assert "pkgver=0.4.0" in content
+    assert "pkgrel=4" in content
+    assert "b2sums_x86_64=('srv-b2-x')" in content
+    # 版本未变时不改 source，也不该下载安装包
+    assert "qingjian-0.4.0-linux-x86_64.tar.gz" in content
+    assert downloader.requested_urls == {}
+
+
+async def test_downgrade_server_hash_verifies_without_download_or_write(
+    tmp_path: Path,
+) -> None:
+    """版本降级命中服务端值 → 不下载、不改写 PKGBUILD，仅验证并返回成功"""
+    pkgbuild = _write_pkgbuild(tmp_path, _QINGJIAN_PKGBUILD)
+    updater, downloader = _updater(
+        tmp_path,
+        _metadata_body(
+            "0.3.0",
+            {"x86_64": _QINGJIAN_V0_5_URL},
+            hashes={"x86_64": {"b2": "srv-b2-x"}},
+            hashes_expected=True,
+        ),
+    )
+
+    assert await updater.update_package("qingjian", _qingjian_config()) is True
+    assert pkgbuild.read_text(encoding="utf-8") == _QINGJIAN_PKGBUILD
+    assert downloader.requested_urls == {}
+
+
+async def test_downgrade_without_server_hash_downloads_to_verify(
+    tmp_path: Path,
+) -> None:
+    """版本降级且服务端无值 → 为验证而下载，但依旧不改写 PKGBUILD"""
+    pkgbuild = _write_pkgbuild(tmp_path, _QINGJIAN_PKGBUILD)
+    updater, downloader = _updater(
+        tmp_path,
+        _metadata_body("0.3.0", {"x86_64": _QINGJIAN_V0_5_URL}),
+    )
+
+    assert await updater.update_package("qingjian", _qingjian_config()) is True
+    assert pkgbuild.read_text(encoding="utf-8") == _QINGJIAN_PKGBUILD
+    assert downloader.requested_urls == {"x86_64": _QINGJIAN_V0_5_URL}

@@ -231,3 +231,43 @@ class TestApiParseHashes:
         parsed = parser.parse(json.dumps(data))
         assert parsed is not None
         assert parsed.hashes == {"x86_64": {"b2": "b2x"}}
+
+
+class TestApiParseHashesExpected:
+    """``hashes_expected`` 区分「服务端应给未给」与「按设计本地计算」"""
+
+    @staticmethod
+    def _parse_with(value: Any, present: bool = True) -> Any:
+        data: dict[str, Any] = {
+            "version": "1.0",
+            "urls": {"x86_64": "https://x"},
+            "download_urls": {},
+        }
+        if present:
+            data["hashes_expected"] = value
+        return ApiParser().parse(
+            json.dumps({"code": 0, "message": "ok", "data": data})
+        )
+
+    def test_true(self) -> None:
+        parsed = self._parse_with(True)
+        assert parsed is not None
+        assert parsed.hashes_expected is True
+
+    def test_false(self) -> None:
+        parsed = self._parse_with(False)
+        assert parsed is not None
+        assert parsed.hashes_expected is False
+
+    def test_missing_defaults_to_false(self) -> None:
+        """旧服务端无此字段 → False，不构成响应契约违规"""
+        parsed = self._parse_with(None, present=False)
+        assert parsed is not None
+        assert parsed.hashes_expected is False
+
+    def test_non_bool_treated_as_false(self) -> None:
+        """非 bool 值（字符串/null/数字）一律按 False，不影响响应解析"""
+        for value in ("true", None, 1):
+            parsed = self._parse_with(value)
+            assert parsed is not None
+            assert parsed.hashes_expected is False

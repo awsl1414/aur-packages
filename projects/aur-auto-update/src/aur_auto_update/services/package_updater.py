@@ -8,9 +8,10 @@
    {version, urls, download_urls, hashes} 结构；GitHub 来源包在 API 请求失败时回退到
    本地 release 解析
 3. 校验和优先取 API 的 hashes（服务端声明 compute_hashes 的包，由国内部署的 metadata
-   计算）；取不到时按 download_urls（QQ 等鉴权源的实时签名链接；缺失时退回 urls）
-   下载安装包后本地计算。版本前进路径只下载缺失的架构；版本未变与版本降级要核对
-   上游当前文件，一律本地下载
+   计算）；只要该架构生效算法有值就无条件采用、不下载。取不到时才按 download_urls
+   （QQ 等鉴权源的实时签名链接；缺失时退回 urls）下载安装包后本地计算。三条版本
+   路径（前进 / 未变 / 降级）取数规则一致：服务端值与同快照的 version/urls 绑定且
+   每轮采集重算，判定上与同轮下载结果等价
 """
 
 import asyncio
@@ -170,7 +171,6 @@ class PackageUpdater:
         new_version: str,
         hash_algorithm: str,
         verify_only: bool = False,
-        skip_server_hashes: bool = False,
     ) -> tuple[dict[str, str], bool]:
         """取得各架构校验和：优先取 metadata 响应的 ``hashes``，缺失的架构下载本地计算。
 
@@ -178,36 +178,20 @@ class PackageUpdater:
         放在国内 metadata 一侧的意义：境外 CI 省掉一次安装包下载。取不到时（包未
         开启服务端计算、该架构计算失败，或只提供了别的算法）回退下载，链接优先
         ``parsed.download_urls``（QQ 等鉴权源的实时签名链接），缺失时退回
-        ``parsed.urls``。
+        ``parsed.urls``。三条版本路径共用这一规则，没有强制本地下载的旁路。
 
-        ``skip_server_hashes=True`` 强制全程本地下载。版本未变与版本降级两条路径
-        用它：它们要核对的是上游**当前**文件，而 ``hashes`` 是上一轮采集的快照，
-        采集之后发生的同名文件覆盖它看不出来。
+        回退只在 ``parsed.hashes_expected`` 为真时告警：那时服务端承诺了校验和，
+        缺值属异常，静默成多一次下载会掩盖服务端故障；为假或字段缺失（旧服务端）
+        时本地计算是设计内的路径。
 
         返回 ``(checksums, success)``。写路径（``verify_only=False``）在任一应算架构
         既无服务端值也下载失败、或仍有架构未获得校验和时返回 ``False``（放弃更新，
         避免新 pkgver 配旧校验和）；``verify_only=True`` 时即便全部失败也返回
         ``success=True``，但 ``checksums`` 可能为空，调用方需自行检查空字典。
         """
-        checksums: dict[str, str] = {}
-        arch_urls: dict[str, str] = {}
-        missing_url: list[str] = []
-        for arch in supported_archs:
-            server_value: str | None = (
-                None
-                if skip_server_hashes
-                else parsed.hashes.get(arch.value, {}).get(hash_algorithm)
-            )
-            if server_value:
-                checksums[arch.value] = server_value
-                continue
-
-            url = parsed.download_urls.get(arch.value) or parsed.urls.get(arch.value)
-            if url:
-                arch_urls[arch.value] = url
-            else:
-                missing_url.append(arch.value)
-                logger.error("  %s 架构缺少下载 URL，无法计算校验和", arch.value)
+        checksums, arch_urls, missing_url = self._split_checksum_sources(
+            parsed, supported_archs, hash_algorithm
+        )
 
         if checksums:
             logger.info("  采用服务端校验和: %s", sorted(checksums))
@@ -251,6 +235,43 @@ class PackageUpdater:
             logger.error("  以下架构未获得校验和，放弃更新: %s", missing)
             return checksums, False
         return checksums, True
+
+    def _split_checksum_sources(
+        self,
+        parsed: ParsedPackage,
+        supported_archs: list[ArchEnum],
+        hash_algorithm: str,
+    ) -> tuple[dict[str, str], dict[str, str], list[str]]:
+        """拆分校验和来源，返回 ``(服务端已有值, 需下载的架构 URL, 无 URL 的架构)``。
+
+        有生效算法值就无条件采用；只有缺值的架构才进下载集合。回退架构要一次性
+        收齐再告警，避免逐架构刷屏，并让「服务端应给未给」在日志里可区分于按设计
+        的本地计算。
+        """
+        checksums: dict[str, str] = {}
+        arch_urls: dict[str, str] = {}
+        missing_url: list[str] = []
+        fallback_archs: list[str] = []
+        for arch in supported_archs:
+            server_value = parsed.hashes.get(arch.value, {}).get(hash_algorithm)
+            if server_value:
+                checksums[arch.value] = server_value
+                continue
+
+            fallback_archs.append(arch.value)
+            url = parsed.download_urls.get(arch.value) or parsed.urls.get(arch.value)
+            if url:
+                arch_urls[arch.value] = url
+            else:
+                missing_url.append(arch.value)
+                logger.error("  %s 架构缺少下载 URL，无法计算校验和", arch.value)
+
+        if fallback_archs and parsed.hashes_expected:
+            logger.warning(
+                "  服务端校验和缺失（hashes_expected=true），回退本地计算: %s",
+                fallback_archs,
+            )
+        return checksums, arch_urls, missing_url
 
     async def _download_and_verify(
         self,
@@ -458,6 +479,36 @@ class PackageUpdater:
         """PKGBUILD 字段的架构后缀：``any`` 用非架构特定字段（``source=()``），返回 None。"""
         return None if arch_value == ArchEnum.ANY.value else arch_value
 
+    def _diff_checksums(
+        self,
+        editor: PKGBUILDEditor,
+        supported_archs: list[ArchEnum],
+        new_checksums: dict[str, str],
+        hash_algorithm: str,
+    ) -> list[str]:
+        """比较取得的校验和与 PKGBUILD 现值，返回发生变化的架构。
+
+        PKGBUILD 无现值的架构无法比较，只告警不参与判定。本方法只记录结论，
+        是否写盘由调用方按版本路径决定。
+        """
+        changed: list[str] = []
+        for arch in supported_archs:
+            new_checksum = new_checksums.get(arch.value)
+            if new_checksum is None:
+                continue
+            current_checksum = editor.get_checksum(
+                arch=self._field_arch(arch.value), hash_algorithm=hash_algorithm
+            )
+            if not current_checksum:
+                logger.warning("  无法获取 %s 架构的当前哈希值", arch.value)
+                continue
+            if current_checksum == new_checksum:
+                logger.info("  %s 架构的文件哈希未变化", arch.value)
+                continue
+            logger.info("  检测到 %s 架构的文件哈希已变化", arch.value)
+            changed.append(arch.value)
+        return changed
+
     async def _handle_version_not_newer(
         self,
         package_name: str,
@@ -474,10 +525,14 @@ class PackageUpdater:
 
         复用 update_package 已创建的 editor，避免重复加载 PKGBUILD。
         两种场景：
-        1. 当前版本 > 新版本（version_comparison < 0）：版本降级，下载远端文件
-           验证校验和，不写 PKGBUILD。返回 True 仅在验证成功时。
-        2. 当前版本 = 新版本（version_comparison == 0）：比较本地/远端哈希，
-           若发生变化则自增 pkgrel 并写入新校验和，PKGBUILD 仍会被更新。
+        1. 当前版本 > 新版本（version_comparison < 0）：版本降级，用取得的校验和
+           判定上游文件是否变化，不写 PKGBUILD。返回 True 仅在拿到校验和时。
+        2. 当前版本 = 新版本（version_comparison == 0）：比较取得的校验和与 PKGBUILD
+           现值，若发生变化则自增 pkgrel 并写入新校验和，PKGBUILD 仍会被更新。
+
+        两条路径都走 ``_get_checksums`` 的默认取数规则（有值即用、无值下载）：校验和
+        与同一快照的 version/urls 绑定且每轮采集重算，采用它与同轮下载结果在判定上
+        等价，强制下载只会让境外 CI 重付一次取数成本。
 
         Args:
             editor: update_package 已创建好的 PKGBUILDEditor，函数结束时不会
@@ -490,10 +545,7 @@ class PackageUpdater:
             )
             logger.info("  说明: 当前包版本较新，无需降级")
 
-            # 降级只做校验、不改写 PKGBUILD，必须核对上游**当前**文件；服务端
-            # 校验和来自上一轮采集快照，上游可能已在采集后覆盖同名文件，故这里
-            # 一律本地下载，不复用 hashes。
-            logger.info("  注意: 将下载远端文件校验...")
+            logger.info("  注意: 将校验远端文件...")
             checksums, _ = await self._get_checksums(
                 parsed,
                 supported_archs,
@@ -501,54 +553,31 @@ class PackageUpdater:
                 new_version,
                 hash_algorithm,
                 verify_only=True,
-                skip_server_hashes=True,
             )
             if not checksums:
                 logger.error("  错误: 降级校验失败，所有架构均未拿到校验和")
                 return False
 
+            self._diff_checksums(editor, supported_archs, checksums, hash_algorithm)
             logger.info("  包 %s 验证完成（未更新 PKGBUILD）", package_name)
             return True
 
         # 当前版本 = 新版本：检查哈希变化
         logger.info("  版本未变化，检查文件哈希是否变化...")
 
-        # 复用 update_package 传入的 editor，直接读取当前 PKGBUILD 的哈希
-        current_checksums = {}
-        for arch in supported_archs:
-            current_checksum = editor.get_checksum(
-                arch=self._field_arch(arch.value), hash_algorithm=hash_algorithm
-            )
-            if current_checksum:
-                current_checksums[arch.value] = current_checksum
-            else:
-                logger.warning("  无法获取 %s 架构的当前哈希值", arch.value)
-
-        # 下载远端文件并计算校验和。同版本分支的唯一职责就是发现「版本号没变、
-        # 文件被覆盖」，只有实际下载当前文件才检测得到；服务端 hashes 是上一轮
-        # 采集的快照，采集后发生的覆盖它看不到，因此这里不复用。
         new_checksums, success = await self._get_checksums(
             parsed,
             supported_archs,
             package_name,
             new_version,
             hash_algorithm,
-            skip_server_hashes=True,
         )
         if not success:
             return False
 
-        # 比较哈希值
-        hash_changed = False
-        for arch, new_checksum in new_checksums.items():
-            if arch in current_checksums:
-                if current_checksums[arch] != new_checksum:
-                    logger.info("  检测到 %s 架构的文件哈希已变化", arch)
-                    hash_changed = True
-                else:
-                    logger.info("  %s 架构的文件哈希未变化", arch)
-
-        if not hash_changed:
+        if not self._diff_checksums(
+            editor, supported_archs, new_checksums, hash_algorithm
+        ):
             logger.info("  所有架构的文件哈希均未变化，无需更新")
             return True
 

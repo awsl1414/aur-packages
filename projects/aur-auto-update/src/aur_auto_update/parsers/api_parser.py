@@ -10,9 +10,10 @@
       "data": {
         "name": "qq",
         "version": "3.2.31_260710",
-        "urls":          { "<arch>": "<原始未签名下载 URL>" },
-        "download_urls": { "<arch>": "<实时可下载 URL or null>" },
-        "hashes":        { "<arch>": { "<algo>": "<hex>" } } | null
+        "urls":            { "<arch>": "<原始未签名下载 URL>" },
+        "download_urls":   { "<arch>": "<实时可下载 URL or null>" },
+        "hashes":          { "<arch>": { "<algo>": "<hex>" } } | null,
+        "hashes_expected": true | false
       }
     }
 
@@ -25,6 +26,10 @@ GetSign 签名的临时链接，会过期；值为 null 表示该架构签名失
 ``hashes`` 为可选的架构 → 算法 → 校验和，只有服务端声明 ``compute_hashes``
 的包才提供。缺失表示本响应没有校验和（包未开启、该架构计算失败，或只提供了
 其他算法），此时客户端下载安装包后本地计算。
+
+``hashes_expected`` 表示服务端是否承诺为本包提供校验和，缺失按 ``false`` 处理
+（旧服务端）。它只用于区分回退下载的性质——承诺却缺失属异常，需要告警——不参与
+取数决策：取数只看 ``hashes`` 里有没有生效算法的值。
 """
 
 import json
@@ -45,12 +50,15 @@ class ParsedPackage:
       下载路径优先使用（QQ 等鉴权源必需），为空字典时回退 ``urls``
     - ``hashes``：``{arch_value: {algo: hex}}``，服务端已计算的校验和；为空字典表示
       没有可用值，客户端按生效算法取不到时下载安装包本地计算
+    - ``hashes_expected``：服务端是否承诺提供校验和，用于区分回退下载属异常还是
+      按设计本地计算；缺失按 ``False``
     """
 
     version: str
     urls: dict[str, str]
     download_urls: dict[str, str]
     hashes: dict[str, dict[str, str]] = field(default_factory=dict)
+    hashes_expected: bool = False
 
 
 class ApiParser:
@@ -116,6 +124,7 @@ class ApiParser:
             urls=urls,
             download_urls=download_urls,
             hashes=self._parse_hashes(data.get("hashes")),
+            hashes_expected=data.get("hashes_expected") is True,
         )
 
     @staticmethod
