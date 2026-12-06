@@ -167,7 +167,7 @@ packages:
     update_source_url: true
     # 定时发布不构建软件包：剪裁依赖上游 targets/ripgrep/koffi 的目录形态，
     # 上游改动会让剪裁路径静默失配，故不参与自动更新。
-    enable: false
+    enable: true
     arch:
       - x86_64
       - aarch64
