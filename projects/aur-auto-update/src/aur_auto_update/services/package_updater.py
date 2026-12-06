@@ -186,8 +186,9 @@ class PackageUpdater:
 
         返回 ``(checksums, success)``。写路径（``verify_only=False``）在任一应算架构
         既无服务端值也下载失败、或仍有架构未获得校验和时返回 ``False``（放弃更新，
-        避免新 pkgver 配旧校验和）；``verify_only=True`` 时即便全部失败也返回
-        ``success=True``，但 ``checksums`` 可能为空，调用方需自行检查空字典。
+        避免新 pkgver 配旧校验和）。``verify_only=True`` 不因单个架构失败而整体失败，
+        只记告警；只有所有架构既无服务端值、也无下载 URL 时才返回 ``False``。两种
+        模式下的 ``checksums`` 都可能只覆盖部分架构，调用方需自行检查空字典。
         """
         checksums, arch_urls, missing_url = self._split_checksum_sources(
             parsed, supported_archs, hash_algorithm

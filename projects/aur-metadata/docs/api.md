@@ -169,7 +169,8 @@ GET /api/v1/packages/{name}
 ```
 
 未声明 `compute_hashes`（或其值为 false）的包，`hashes` 为 `null`、`hashes_expected` 为 `false`。
-`compute_hashes = true` 的包也可能缺某个架构，表示该架构本轮计算失败。
+`compute_hashes = true` 的包也可能缺某个架构，表示该架构本轮计算失败；全部架构都失败时
+`hashes` 为 `null`，但 `hashes_expected` 仍为 `true`（承诺不变，缺值由消费方回退本地下载）。
 
 **错误响应**
 
