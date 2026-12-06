@@ -18,18 +18,21 @@ src/aur_auto_update/
 
 上游解析优先由本仓库 `projects/aur-metadata` 的
 `GET /api/v1/packages/{name}` 接口完成，本工具消费
-`{version, urls, download_urls}` 结构：`urls` 为原始稳定链接，写入 PKGBUILD
+`{version, urls, download_urls, hashes}` 结构：`urls` 为原始稳定链接，写入 PKGBUILD
 `source_<arch>=()`（QQ 等鉴权源的签名由 DLAGENTS 在 makepkg 阶段完成）；
 `download_urls` 为服务端实时生成的可直接下载链接（临时签名、会过期），仅供
-本地下载使用，不写入 PKGBUILD。
+本地下载使用，不写入 PKGBUILD；`hashes` 为架构 → 算法 → 校验和，可选字段，
+缺失即按未提供处理。
 
-校验和一律由本工具下载安装包后本地计算（优先 `download_urls`，缺失退回
-`urls`），metadata 不提供 hash。
+校验和优先取 metadata 响应中的 `hashes`（由 `aur-metadata` 侧声明 `compute_hashes = true`
+的包在采集时计算）；取不到时，本工具下载安装包后本地计算（优先 `download_urls`，缺失退回
+`urls`）。「取不到」包括：包未开启计算、该架构计算失败，或响应只提供了别的算法。缺失校验和
+不等于跳过校验，回退下载是唯一出路。计算位置由 `projects/aur-metadata/configs/packages.toml`
+的包级配置决定，`config.yaml` 不设对应开关。
 
-**GitHub 回退**：`config.yaml` 中配置了 `github` 段的包（当前为 zen-browser、
-orca-ide、rustmusic），在 metadata 请求失败时改用本地 GitHub release 解析获取
-版本与下载链接；`GITHUB_TOKEN` 从环境变量读取。未配置 `github` 的包在 metadata
-失败时直接跳过。
+**GitHub 回退**：`config.yaml` 中配置了 `github` 段的包，在 metadata 请求失败时改用本地
+GitHub release 解析获取版本与下载链接；`GITHUB_TOKEN` 从环境变量读取。未配置 `github` 的包
+在 metadata 失败时直接跳过。哪些包配置了该段，以 `config.yaml` 为准。
 
 > 契约约束：客户端要求响应**必须**含 `download_urls` 字段（缺失视为响应契约
 > 违规、解析失败）。两成员同仓同步升级即可；若分开部署，须先升 metadata 再升
@@ -85,5 +88,6 @@ cd projects/aur-auto-update && uv run pytest
 ```
 
 `tests/test_package_updater_flow.py` 覆盖非 VCS 包的完整更新链路（metadata 响应 →
-下载 → 计算校验和 → 改写 `pkgver`/`pkgrel`/`source_<arch>`/`sums`），用桩替换
-metadata 请求与 aria2c 下载，校验和走真实 `calculate_file_hash`，全程不触网。
+取用或下载得到校验和 → 改写 `pkgver`/`pkgrel`/`source_<arch>`/`sums`），用桩替换
+metadata 请求与 aria2c 下载；下载路径的校验和走真实 `calculate_file_hash`，服务端命中路径
+用响应里的值，全程不触网。

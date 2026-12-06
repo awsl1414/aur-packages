@@ -1,8 +1,9 @@
 # aur-metadata 成员约定
 
-服务定位：为 aur-auto-update 提供应用版本与下载链接。FastAPI + Tortoise ORM（SQLite）+ APScheduler，
-包配置以 SQLite `packages` 表为运行时唯一来源，每包独立 task 定时采集版本落库；**不计算文件 hash**
-（校验和由 aur-auto-update 下载后本地计算）。查询接口只读快照、不触发采集。
+服务定位：为 aur-auto-update 提供应用版本、下载链接与可选校验和。FastAPI + Tortoise ORM（SQLite）+ APScheduler，
+包配置以 SQLite `packages` 表为运行时唯一来源，每包独立 task 定时采集版本落库。查询接口只读快照、
+不触发采集。校验和默认由 aur-auto-update 下载后本地计算；`packages.toml` 声明 `compute_hashes = true`
+的包改由本服务在采集时下载并计算，随 API 返回。
 
 ## 目录结构
 
@@ -33,11 +34,16 @@ src/aur_metadata/
 - 数据目录挂载宿主 `./data`：rootful Docker 由入口脚本改属主后降权；rootless Docker/podman
   无 `CAP_CHOWN`，需先 `chmod 0777 ./data`。修改入口脚本必须保留这条判断，否则退化为无限重启
 - 升 `pyproject.toml` 版本后必须 `uv lock`（CI 的 `--locked` 会校验），版本进入 FastAPI `/docs` 与镜像 tag
+- **校验和计算位置只有一个开关**：`configs/packages.toml` 的包级 `compute_hashes`，`config.yaml` 不设对应项。
+  未开启的包不下载安装包体；开启的包每次采集都重新计算并随快照刷新 `hashes`（版本未变也刷新，否则滚动发布的
+  同名文件会让校验和过期）。计算失败不连坐版本采集，缺失的架构由消费方回退下载计算
+- **新增包按渠道定默认值**：获取渠道是 GitHub Releases 或 PyPI 时写 `compute_hashes = false`
+  （上游与 CI 同在境外，下载更快）；其他渠道默认先问用户在哪一侧计算，不自行决定
 
 ## 对外契约
 
 `GET /api/v1/packages`、`GET /api/v1/packages/{name}`、`POST /api/v1/packages/reload`、`refresh`
-的路径、响应字段（`version`/`urls`/`download_urls`/`fetched_at`）、业务码与字段语义属于对外契约，
+的路径、响应字段（`version`/`urls`/`download_urls`/`hashes`）、业务码与字段语义属于对外契约，
 契约文本在 `docs/api.md`。改这些位置属破坏性变更，须走 specs 并写迁移方式；
 仅改内部结构、日志、采集实现不属于契约变更。
 

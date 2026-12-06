@@ -70,6 +70,15 @@ HTTP 状态码与 `code` 前三位对齐（404 / 422 / 429 / 502 / 503 / 500）�
 | `version` | `string` | 版本号（含构建号，如 `3.2.29_260528`） |
 | `urls` | `object<string, string>` | 架构 → 原始未签名下载 URL（写入 PKGBUILD 的稳定链接） |
 | `download_urls` | `object<string, string\|null>` | 架构 → 查询时实时生成的可直接下载 URL（QQ 为临时签名链接，会过期）；`null` 表示该架构签名失败；空 dict 表示本响应未提供实时链接（如 refresh 路径），消费方应回退 `urls` 或自行完成鉴权 |
+| `hashes` | `object<string, object<string, string>> \| null` | 可选。架构 → 哈希算法（`b2`/`sha512`/`sha256`）→ 小写十六进制校验和。仅 `packages.toml` 声明 `compute_hashes = true` 的包提供；`null` 或缺少某架构表示未计算，消费方对该架构回退下载计算 |
+
+### `hashes` 的计算与新鲜度
+
+校验和默认由消费方（`aur-auto-update`）下载安装包后本地计算，本服务默认不计算。声明
+`compute_hashes = true` 的包在采集时下载各架构安装包，一次读取同时计算三种算法；
+每次采集都重新计算并随快照刷新，版本未变也刷新，因此与同一响应中的 `version`、`urls`
+始终对应当前上游文件。计算失败（下载失败、URL 缺失）只让该架构缺 `hashes`，不影响版本
+采集与响应成功。
 
 
 ---
@@ -112,9 +121,9 @@ GET /api/v1/packages/{name}
 | --- | --- | --- |
 | `name` | `string` | 包名（如 `qq`） |
 
-**数据来源（DB 读 + 实时签名）**：接口只读数据库返回最新成功版本快照，**不触发采集、不下载安装包体**。仅鉴权类源（QQ）会在查询时发起轻量签名 RPC 生成 `download_urls`，单架构失败置 `null` 降级、不影响响应。首次查询尚无任何成功快照的包时返回 `503`（数据未就绪），需等定时采集或手动 `refresh`。
+**数据来源（DB 读 + 实时签名）**：接口只读数据库返回最新成功版本快照，**不触发采集**；仅鉴权类源（QQ）会在查询时发起轻量签名 RPC 生成 `download_urls`，单架构失败置 `null` 降级、不影响响应。首次查询尚无任何成功快照的包时返回 `503`（数据未就绪），需等定时采集或手动 `refresh`。
 
-快照的新鲜度只由每包的定时采集保证；本服务不计算校验和，消费方下载安装包后本地计算。
+快照的新鲜度只由每包的定时采集保证。`hashes` 同样来自快照：只有 `compute_hashes = true` 的包提供，且为最近一次采集时的计算结果。
 
 **响应** `200` — `ApiResponse<PackageInfo>`（`download_urls` 中单架构 `null` 表示该架构签名失败）
 
@@ -134,7 +143,20 @@ GET /api/v1/packages/{name}
       "x86_64": "https://qqdl.gtimg.cn/.../QQ_3.2.29_260528_amd64_01.deb?sign=...",
       "aarch64": "https://qqdl.gtimg.cn/.../QQ_3.2.29_260528_arm64_01.deb?sign=...",
       "loong64": null
-    }
+    },
+    "hashes": null
+  }
+}
+```
+
+`compute_hashes = true` 的包，`hashes` 形如：
+
+```json
+"hashes": {
+  "x86_64": {
+    "b2": "<128 位十六进制>",
+    "sha512": "<128 位十六进制>",
+    "sha256": "<64 位十六进制>"
   }
 }
 ```
@@ -156,8 +178,8 @@ POST /api/v1/packages/{name}/refresh
 ```
 
 立即采集指定包的最新版本与下载 URL 并写入数据库，复用定时采集的同一路径。
-只抓版本源/安装包头部，不下载完整安装包、不计算校验和。用于改完配置后立即生效、
-排障，或主动刷新快照。**不依赖调度器启用**（采集与调度解耦）。
+只抓版本源/安装包头部；只有声明 `compute_hashes = true` 的包会下载完整安装包计算校验和。
+用于改完配置后立即生效、排障，或主动刷新快照。**不依赖调度器启用**（采集与调度解耦）。
 
 **请求**
 
@@ -214,6 +236,6 @@ POST /api/v1/packages/reload
 - **调度模式**：`interval`（按 `interval_seconds` 固定间隔）或 `cron`（标准 5 字段 `cron_expr`，按 `[scheduler].timezone` 求值）。二选一。
 - **启动即采集**：`[scheduler].run_on_startup` 控制 interval 模式启动时是否立即采集一次（默认开启：重启后立即补一轮，避免停机期间的版本变化要等满一个间隔才可见；设为 `false` 则首次采集推迟一个间隔）；cron 模式始终从下一个表达式匹配时刻触发。
 - **执行模型**：每包一个独立 task（`max_running_jobs=1`），互不排队；迟到任务不丢弃（`misfire_grace_time=None`），积压由 coalesce 与并发上限收敛。
-- **采集结果**落 `package_versions`（状态 `success` / `failed`）。版本未变时复用现有 success 行，只刷新 `urls` 与 `fetched_at`；版本变化或失败才新增行。
-- **最新版本**可通过视图 `v_latest_versions` 查询（取每个包最新 `success` 版本行，含 `urls`）；aur-packages 批量读取建议直连 SQLite 查该视图，无需走 HTTP。
+- **采集结果**落 `package_versions`（状态 `success` / `failed`）。版本未变时复用现有 success 行，只刷新 `urls`、`hashes` 与 `fetched_at`；版本变化或失败才新增行。
+- **最新版本**可通过视图 `v_latest_versions` 查询（取每个包最新 `success` 版本行，含 `urls` 与 `hashes`）；aur-packages 批量读取建议直连 SQLite 查该视图，无需走 HTTP。
 - `GET /packages/{name}` 只读快照（鉴权类源仅实时签名 RPC 生成 `download_urls`），不触发采集；新鲜度由每包定时任务保证。

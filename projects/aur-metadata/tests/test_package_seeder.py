@@ -39,6 +39,20 @@ async def _get(name: str) -> Package:
     return await Package.get(name=name)
 
 
+async def test_sync_writes_compute_hashes_and_registry_reads_it(db: None) -> None:
+    """compute_hashes 是定义字段：随配置 upsert 入库，并随注册表进入采集路径"""
+    await sync_packages_from_config([_cfg("a", compute_hashes=True), _cfg("b")])
+
+    assert (await _get("a")).compute_hashes is True
+    assert (await _get("b")).compute_hashes is False
+
+    registry, _pkgs = await load_registry_from_db(_APP_CONFIG)
+    entry_a = registry.get("a")
+    entry_b = registry.get("b")
+    assert entry_a is not None and entry_a.compute_hashes is True
+    assert entry_b is not None and entry_b.compute_hashes is False
+
+
 async def test_sync_creates_packages(db: None) -> None:
     report = await sync_packages_from_config(
         [_cfg("a"), _cfg("b", parser_config={"region": "sg"}, description="备注")]

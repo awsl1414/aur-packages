@@ -9,6 +9,7 @@ import httpx
 from httpx import AsyncClient, HTTPError
 
 from aur_metadata.config import GithubConfig, HttpConfig
+from aur_metadata.utils.hash import new_hashers
 
 logger = logging.getLogger(__name__)
 
@@ -207,6 +208,51 @@ class Fetcher:
             return await self._retry(url, _attempt)
         except HTTPError as e:
             logger.error("从 %s 读取文件头部失败: %s", url, _describe_http_error(e))
+            if isinstance(e, httpx.HTTPStatusError) and e.response is not None:
+                logger.error("  状态码: %d", e.response.status_code)
+            return None
+
+    async def fetch_hashes(self, url: str) -> dict[str, str] | None:
+        """流式读完整响应体，一次算出全部受支持算法的校验和。
+
+        校验和必须覆盖完整文件，故不能用 ``fetch_head`` 的前缀字节；响应体按块
+        喂入哈希对象，不落盘、不驻留内存。瞬时网络错误自动重试（见 ``_retry``），
+        每次重试重建哈希对象，避免失败尝试的残留字节污染结果。任何失败返回 None。
+
+        **哈希对象必须与消费方落盘的字节一致**。makepkg 与 aria2c 都不请求压缩，
+        拿到的就是文件原始字节，因此这里显式请求 ``identity``；若服务端仍回了
+        ``Content-Encoding``，就改用 ``aiter_raw`` 哈希线上原始字节——``aiter_bytes``
+        会自动解压，算出的摘要对应解压后内容，写进 PKGBUILD 后 makepkg 校验必失败。
+        """
+        request_headers: dict[str, str] = _with_github_auth(
+            url, self._default_headers, self._github_token
+        )
+        # 覆盖 httpx 默认的 gzip/deflate/zstd，要求字节原样传输
+        request_headers["Accept-Encoding"] = "identity"
+
+        async def _attempt() -> dict[str, str]:
+            hashers = new_hashers()
+            async with self.client.stream(
+                "GET", url, headers=request_headers
+            ) as response:
+                response.raise_for_status()
+                # 服务端无视 identity 时，aiter_bytes 会把压缩流解压成另一份字节；
+                # 只有解码结果确实来自压缩传输时才用 raw，identity 响应两者等价
+                encoded: bool = bool(response.headers.get("Content-Encoding"))
+                chunks = (
+                    response.aiter_raw(self._chunk_size)
+                    if encoded
+                    else response.aiter_bytes(self._chunk_size)
+                )
+                async for chunk in chunks:
+                    for hasher in hashers.values():
+                        hasher.update(chunk)
+            return {algo: hasher.hexdigest() for algo, hasher in hashers.items()}
+
+        try:
+            return await self._retry(url, _attempt)
+        except HTTPError as e:
+            logger.error("从 %s 下载并计算校验和失败: %s", url, _describe_http_error(e))
             if isinstance(e, httpx.HTTPStatusError) and e.response is not None:
                 logger.error("  状态码: %d", e.response.status_code)
             return None

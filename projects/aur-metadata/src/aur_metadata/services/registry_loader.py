@@ -39,6 +39,7 @@ async def load_registry_from_db(
                     parser=get_parser(p.parser_type, parser_config, app_config=app_config),
                     fetch_url=p.fetch_url,
                     archs=archs,
+                    compute_hashes=p.compute_hashes,
                 )
             )
             valid_pkgs.append(p)

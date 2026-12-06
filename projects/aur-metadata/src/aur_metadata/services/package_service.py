@@ -1,8 +1,9 @@
 """包版本采集编排服务。
 
-只负责版本与下载 URL：抓取版本源（或安装包头部）→ 解析版本号与各架构 URL →
-落库 ``package_versions``。校验和由消费方（aur-auto-update）下载后本地计算，
-本服务不下载安装包体、不计算 hash。
+负责版本、下载 URL 与可选校验和：抓取版本源（或安装包头部）→ 解析版本号与各架构
+URL → 落库 ``package_versions``。校验和默认由消费方（aur-auto-update）下载后本地计算，
+本服务不下载安装包体；``packages`` 表 ``compute_hashes`` 为真的包由本服务在采集时
+下载一次、算出全部算法并随快照落库。
 
 查询接口 ``get_info`` 纯读 DB，不触发任何采集；采集只由定时调度与显式 refresh
 驱动。``download_urls`` 为查询时经 ``resolve_raw_url`` 实时生成（仅签名/鉴权
@@ -49,11 +50,15 @@ class DataNotReadyError(Exception):
 
 @dataclass
 class _VersionSnapshot:
-    """版本采集结果：已落库的 version 行 + 解析出的版本号与各架构原始 URL"""
+    """版本采集结果：已落库的 version 行 + 解析出的版本号、各架构原始 URL 与校验和
+
+    ``hashes`` 为空表示本轮未计算（包未开启）或全部架构计算失败。
+    """
 
     version_row: PackageVersion
     version: str
     urls: dict[str, str]
+    hashes: dict[str, dict[str, str]]
 
 
 def _utcnow() -> datetime:
@@ -168,7 +173,23 @@ class PackageService:
             for arch in entry.archs
             if arch.value in persisted_urls
         }
-        return PackageInfo(name=name, version=latest.version, urls=urls)
+        # hashes 为 NULL 表示该轮没有可用校验和（未开启计算或全部架构失败）；
+        # 键集按当前 archs 收敛，与 urls 同规则。开关是返回 hashes 的前提：配置关掉
+        # compute_hashes 后，旧快照里的值在下一轮采集刷新前仍是历史数据，但对外必须
+        # 表现为「本服务不计算」，否则消费方会拿过期校验和跳过下载。
+        persisted_hashes: dict[str, dict[str, str]] = (
+            json.loads(latest.hashes) if latest.hashes and entry.compute_hashes else {}
+        )
+        hashes: dict[str, dict[str, str]] | None = (
+            {
+                arch.value: persisted_hashes[arch.value]
+                for arch in entry.archs
+                if arch.value in persisted_hashes
+            }
+            if persisted_hashes
+            else None
+        )
+        return PackageInfo(name=name, version=latest.version, urls=urls, hashes=hashes)
 
     async def _attach_download_urls(
         self, entry: PackageEntry, info: PackageInfo
@@ -239,7 +260,12 @@ class PackageService:
         if info is not None:
             return info
         # 刚落 success version 却读不到属异常兜底，用快照内容占位
-        return PackageInfo(name=name, version=snapshot.version, urls=snapshot.urls)
+        return PackageInfo(
+            name=name,
+            version=snapshot.version,
+            urls=snapshot.urls,
+            hashes=snapshot.hashes or None,
+        )
 
     @staticmethod
     def _urls_from_response(
@@ -285,10 +311,13 @@ class PackageService:
             return None
 
         urls = self._urls_from_response(pkg.name, entry, parser, response_data)
+        hashes = await self._compute_hashes(entry, parser, urls)
 
-        version_row: PackageVersion = await self.persist_version(pkg, version, urls)
+        version_row: PackageVersion = await self.persist_version(
+            pkg, version, urls, hashes
+        )
         logger.info("采集 %s 版本完成：version=%s", pkg.name, version)
-        return _VersionSnapshot(version_row, version, urls)
+        return _VersionSnapshot(version_row, version, urls, hashes)
 
     async def _collect_version_from_package(
         self,
@@ -330,9 +359,65 @@ class PackageService:
             return None
 
         version = versions.pop()
-        version_row: PackageVersion = await self.persist_version(pkg, version, urls)
+        hashes = await self._compute_hashes(entry, parser, urls)
+        version_row: PackageVersion = await self.persist_version(
+            pkg, version, urls, hashes
+        )
         logger.info("采集 %s 版本完成（安装包提取）：version=%s", pkg.name, version)
-        return _VersionSnapshot(version_row, version, urls)
+        return _VersionSnapshot(version_row, version, urls, hashes)
+
+    async def _compute_hashes(
+        self,
+        entry: PackageEntry,
+        parser: BaseParser,
+        urls: dict[str, str],
+    ) -> dict[str, dict[str, str]]:
+        """为开启 ``compute_hashes`` 的包下载各架构安装包并计算校验和。
+
+        逐架构经 ``resolve_raw_url`` 拿到可下载链接后流式读完整文件，一次算出全部
+        受支持算法。任何架构失败只让该架构缺值并记日志：版本域已经成功，计算失败
+        不得把采集判为失败，消费方会对缺失部分回退下载计算。
+        """
+        if not entry.compute_hashes or not urls:
+            return {}
+
+        async def _one(arch_value: str, raw_url: str) -> tuple[str, dict[str, str] | None]:
+            try:
+                resolved: str | None = await parser.resolve_raw_url(arch_value, raw_url)
+            except Exception:
+                logger.exception(
+                    "%s 的 %s 架构 resolve_raw_url 异常，跳过校验和", entry.name, arch_value
+                )
+                return arch_value, None
+            if resolved is None:
+                logger.warning(
+                    "%s 的 %s 架构无法获取可下载 URL，跳过校验和", entry.name, arch_value
+                )
+                return arch_value, None
+            # 兜底非 HTTPError（如上游 URL 畸形引发的 InvalidURL）：单架构失败只让该
+            # 架构缺值，不得把整包采集判为失败
+            try:
+                return arch_value, await self.fetcher.fetch_hashes(resolved)
+            except Exception:
+                logger.exception(
+                    "%s 的 %s 架构计算校验和异常，跳过", entry.name, arch_value
+                )
+                return arch_value, None
+
+        results: list[tuple[str, dict[str, str] | None]] = await asyncio.gather(
+            *[_one(arch_value, raw) for arch_value, raw in urls.items()]
+        )
+        hashes: dict[str, dict[str, str]] = {
+            arch_value: value for arch_value, value in results if value is not None
+        }
+        missing: list[str] = [
+            arch_value for arch_value, value in results if value is None
+        ]
+        if missing:
+            logger.warning("%s 以下架构未获得校验和: %s", entry.name, missing)
+        else:
+            logger.info("采集 %s 校验和完成: %s", entry.name, sorted(hashes))
+        return hashes
 
     async def _resolve_package_urls(
         self,
@@ -421,15 +506,25 @@ class PackageService:
     # ── 落库 ────────────────────────────────────────────────────────────
 
     async def persist_version(
-        self, pkg: Package, version: str, urls: dict[str, str]
+        self,
+        pkg: Package,
+        version: str,
+        urls: dict[str, str],
+        hashes: dict[str, dict[str, str]] | None = None,
     ) -> PackageVersion:
-        """落一条成功版本快照（含 urls JSON），独立事务，立即对查询可见。
+        """落一条成功版本快照（含 urls 与 hashes JSON），独立事务，立即对查询可见。
 
-        版本未变时复用当前最新 success 行，只刷新 ``urls`` 与 ``fetched_at``——
-        否则每次采集都插新行，历史表会随采集轮次无限膨胀，且下游读到的最新行
-        与上一轮内容等价。版本变化或首次采集才插新行。
+        版本未变时复用当前最新 success 行，只刷新 ``urls``、``hashes`` 与
+        ``fetched_at``——否则每次采集都插新行，历史表会随采集轮次无限膨胀，且下游
+        读到的最新行与上一轮内容等价。版本变化或首次采集才插新行。
+
+        ``hashes`` 即使版本未变也必须刷新：滚动发布会覆盖同名文件，沿用旧校验和
+        会与新 ``urls`` 指向的内容不符，写进 PKGBUILD 即造成构建失败。
         """
         urls_json: str = json.dumps(urls, ensure_ascii=False)
+        hashes_json: str | None = (
+            json.dumps(hashes, ensure_ascii=False) if hashes else None
+        )
         latest: PackageVersion | None = (
             await PackageVersion.filter(package=pkg, status="success")
             .order_by("-fetched_at", "-id")
@@ -438,7 +533,7 @@ class PackageService:
         if latest is not None and latest.version == version:
             # auto_now_add 不会在 save 时刷新，须显式 update
             await PackageVersion.filter(id=latest.id).update(
-                urls=urls_json, fetched_at=_utcnow()
+                urls=urls_json, hashes=hashes_json, fetched_at=_utcnow()
             )
             await latest.refresh_from_db()
             return latest
@@ -448,6 +543,7 @@ class PackageService:
                 package=pkg,
                 version=version,
                 urls=urls_json,
+                hashes=hashes_json,
                 status="success",
                 error=None,
             )

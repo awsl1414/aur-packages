@@ -83,7 +83,9 @@ class GithubReleaseService:
             sorted(urls),
         )
         # GitHub 的 browser_download_url 是稳定直链，无需签名：
-        # download_urls 与 urls 相同，但只有 urls 会被写入 PKGBUILD
+        # download_urls 与 urls 相同，但只有 urls 会被写入 PKGBUILD。
+        # hashes 留空：这条结果没有服务端校验和，由调用方下载后本地计算，
+        # 不与 metadata 快照的任何值混合。
         return ParsedPackage(version=version, urls=urls, download_urls=dict(urls))
 
     async def _fetch_release(

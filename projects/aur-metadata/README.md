@@ -6,9 +6,15 @@
 
 ## 简介
 
-`aur-metadata` 是本 monorepo 的服务端成员，负责获取应用版本与下载链接，供 `aur-auto-update` 在更新 PKGBUILD 时调用；校验和由 `aur-auto-update` 下载安装包后本地计算。
+`aur-metadata` 是本 monorepo 的服务端成员，负责获取应用版本、下载链接与可选校验和，供 `aur-auto-update` 在更新 PKGBUILD 时调用。
 
 支持定时采集各包版本与下载链接并落库 SQLite；查询接口只读快照、不触发采集（鉴权类源仅实时签名 RPC 生成可直接下载链接，失败降级）。每包由独立 task 定时采集，迟到任务不丢弃；快照新鲜度由采集周期保证。
+
+### 校验和计算位置
+
+校验和默认由 `aur-auto-update` 下载安装包后本地计算，本服务默认只采集版本与链接。上游在国内、而 GitHub Actions 在境外下载慢或不稳的包，在 `configs/packages.toml` 的采集定义里声明 `compute_hashes = true`：本服务在采集时下载各架构安装包，一次读取同时算出 `b2`、`sha512`、`sha256`，随快照落库并经 API 的 `hashes` 字段返回；每次采集都重新计算，版本未变也刷新，避免滚动发布覆盖同名文件后校验和过期。
+
+这是唯一开关，`config.yaml` 不设对应配置。计算失败不影响版本采集，只是该架构缺 `hashes`；`aur-auto-update` 取不到自己生效算法的值时会回退下载计算。
 
 ## 技术栈
 
@@ -129,6 +135,9 @@ docker build -f /tmp/Dockerfile.fast -t aur-metadata .
 ## 数据持久化
 
 SQLite 落在宿主目录 `./data`。目录不用手动创建，权限要求取决于 Docker 的运行模式：
+
+**schema 升级需删库重建**：表结构变更后删掉 `./data/aur_packages.db` 再启动，服务会用
+`db/schema.sql` 重建；采集结果由定时任务再生，不需要迁移脚本。
 
 **rootful Docker**：容器内的进程是 root，入口脚本会建目录、把属主改成运行用户
 （uid 1000），再降权启动。宿主侧不需要任何操作。

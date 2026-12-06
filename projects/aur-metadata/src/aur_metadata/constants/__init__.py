@@ -5,8 +5,9 @@
 ``BaseParser``）；本包只保留不依赖环境的真正常量。
 """
 
-from aur_metadata.constants.package import ArchEnum
+from aur_metadata.constants.package import ArchEnum, HashAlgorithmEnum
 
 __all__ = [
     "ArchEnum",
+    "HashAlgorithmEnum",
 ]

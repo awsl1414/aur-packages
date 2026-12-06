@@ -249,6 +249,30 @@ Secrets 未设置时沿用仓库内默认关闭的 `config.yaml`，失败日志�
   崩溃导致没有产出汇总文件，此时不会有任何包被推送，按该作业的日志处理
 - 手动 `Push to AUR` 工作流同理：`.SRCINFO` 生成失败的包被跳过，其余包照常推送，运行显示为失败
 
+### 上游包在境外下载慢，CI 每次卡在计算校验和
+
+校验和默认由 `aur-auto-update` 在 GitHub Actions 里下载安装包计算。上游在国内时这一步会
+被境外网络拖慢或失败。这类包改由国内部署的 `aur-metadata` 计算：
+
+1. 在 `projects/aur-metadata/configs/packages.toml` 的 `[[packages]]` 条目加 `compute_hashes = true`
+2. 删掉部署机的 `data/aur_packages.db`，否则新增列不生效、服务起不来
+3. 部署新版镜像（`configs/` 打进镜像，改仓库配置后必须重建或拉取新镜像，挂载 `data/` 与
+   `config.docker.toml` 就够了）：`docker compose pull && docker compose up -d`
+4. 等一轮采集完成，`curl https://<metadata>/api/v1/packages/<name>` 确认返回了 `hashes`
+
+开启后每轮采集都会下载一次安装包（版本未变也下载，以捕捉滚动发布的同名文件覆盖）。
+
+**判读日志**：版本前进的那一轮会输出 `采用服务端校验和: [...]`，且不再有该包的
+`下载安装包并本地计算校验和`。版本未变与版本降级两条路径故意不复用服务端值——它们要
+核对的是上游**当前**文件，而 `hashes` 是上一轮采集的快照；这两条路径仍会整包下载，
+属预期行为，不是配置没生效。
+
+`hashes` 缺失本身不判失败：updater 会回退下载本地计算；回退下载失败时，该包按原有的
+下载失败语义记为更新失败。
+
+如何让 CI 不下载该包的校验和，见 `projects/aur-metadata/docs/api.md` 的 `hashes` 字段与
+`docs/adding-a-package.md` 的「校验和在哪里算」。
+
 ### 手动只检查某些包
 
 `Update Packages` 手动运行可在 `packages` 输入里指定包名，逗号或空格分隔。`config.yaml` 配置键与

@@ -105,6 +105,42 @@ def test_load_parses_fields_with_defaults(tmp_path: Path) -> None:
     assert pkg.schedule_type == "interval"
     assert pkg.interval_seconds == 60
     assert pkg.cron_expr is None
+    assert pkg.compute_hashes is False
+
+
+def test_load_parses_compute_hashes(tmp_path: Path) -> None:
+    """compute_hashes 是逐包开关：未声明为 false，声明为 true 时原样保留"""
+    path: Path = _write_config(
+        tmp_path,
+        """
+        [[packages]]
+        name = "cn-upstream"
+        parser_type = "rule"
+        fetch_url = "https://example.com/api"
+        archs = ["x86_64"]
+        interval_seconds = 60
+        compute_hashes = true
+        """,
+    )
+    (pkg,) = load_packages(path)
+    assert pkg.compute_hashes is True
+
+
+def test_load_rejects_non_bool_compute_hashes(tmp_path: Path) -> None:
+    path: Path = _write_config(
+        tmp_path,
+        """
+        [[packages]]
+        name = "demo"
+        parser_type = "rule"
+        fetch_url = "https://example.com"
+        archs = ["x86_64"]
+        interval_seconds = 60
+        compute_hashes = "yes"
+        """,
+    )
+    with pytest.raises(ValueError, match="compute_hashes 必须为布尔值"):
+        load_packages(path)
 
 
 def test_load_cron_schedule(tmp_path: Path) -> None:

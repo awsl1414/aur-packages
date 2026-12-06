@@ -52,6 +52,7 @@ def _definition_fields(cfg: PackageConfig) -> dict[str, Any]:
         "interval_seconds": cfg.interval_seconds,
         "cron_expr": cfg.cron_expr,
         "description": cfg.description,
+        "compute_hashes": cfg.compute_hashes,
     }
 
 

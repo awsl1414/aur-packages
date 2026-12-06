@@ -79,8 +79,8 @@ async def refresh_package(
 ) -> ApiResponse[PackageInfo]:
     """采集不依赖调度器：调度器未启用的部署同样可手动刷新。
 
-    只抓版本与 URL，不下载安装包、不算校验和。响应的 ``download_urls``
-    恒为空 dict（采集路径不实时签名）。
+    默认只抓版本与 URL；声明 ``compute_hashes = true`` 的包会下载完整安装包并计算
+    校验和。响应的 ``download_urls`` 恒为空 dict（采集路径不实时签名）。
     """
     try:
         info: PackageInfo = await service.collect_version_now(name)

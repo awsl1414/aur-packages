@@ -1,7 +1,7 @@
 # packages.toml —— 包采集配置（packages 表的声明式定义来源）
 #
 # 启动时与 packages 表同步：按 name upsert 定义字段（parser_type / fetch_url /
-# archs / parser_config / schedule_* / description）；enabled 仅对新增包生效，
+# archs / parser_config / schedule_* / description / compute_hashes）；enabled 仅对新增包生效，
 # 已有包的启停属运行期运维操作（改表 + POST /api/v1/packages/reload）。
 # 从本文件删除的包不会自动删行（避免级联清掉采集历史），仅启动时告警。
 #
@@ -13,9 +13,15 @@
 #   其子表头（如 [packages.parser_config]）按 TOML 语义绑定到**最近的**
 #   [[packages]]，必须紧跟所属条目，中间插入新条目会静默挂错包
 # - enabled（默认 true）/ description（运维备注）可选
+# - compute_hashes（默认 false）：校验和计算位置。false 时服务的职责止于版本与 URL，
+#   由 aur-auto-update 在 GitHub Actions 里下载安装包计算；true 时本服务在采集时下载
+#   各架构安装包，一次读取算出 b2/sha512/sha256 并随快照落库、经 API hashes 字段返回。
+#   适用场景：上游在国内、境外下载慢或不稳。开启后每轮采集都下载一次安装包（版本未变
+#   也下载，以捕捉滚动发布的同名文件覆盖），上游文件很大时请调长采集周期。
+#   这是唯一开关；config.yaml 不设对应配置项。
 #
 # 环境变量 APP_PACKAGES 可指定自定义路径（与 APP_CONFIG 对称）。
-# 本服务只采集版本与下载 URL，不计算校验和（由 aur-auto-update 下载后本地计算）。
+# 默认不计算校验和：未开启 compute_hashes 的包不下载安装包体。
 
 [[packages]]
 name = "qq"
@@ -58,6 +64,9 @@ parser_type = "rule"
 fetch_url = "https://pypi.org/pypi/bt-dualboot-ng/json"
 archs = ["any"]
 interval_seconds = 14400
+# PyPI 文件在 files.pythonhosted.org（境外 CDN）：校验和由 aur-auto-update 在境外 CI
+# 下载计算，服务端不下载安装包
+compute_hashes = false
 
 [packages.parser_config.version]
 kind = "jmespath"
@@ -120,6 +129,7 @@ parser_type = "rule"
 fetch_url = "https://api.github.com/repos/zen-browser/desktop/releases/tags/twilight-1"
 archs = ["x86_64", "aarch64"]
 interval_seconds = 14400
+compute_hashes = false
 
 [[packages.parser_config.version]]
 kind = "jmespath"
@@ -174,6 +184,7 @@ parser_type = "rule"
 fetch_url = "https://api.github.com/repos/stablyai/orca/releases/latest"
 archs = ["x86_64", "aarch64"]
 interval_seconds = 14400
+compute_hashes = false
 
 [packages.parser_config.version]
 kind = "jmespath"
@@ -199,6 +210,7 @@ parser_type = "rule"
 fetch_url = "https://api.github.com/repos/zhitongblog/solomd/releases/latest"
 archs = ["x86_64", "aarch64"]
 interval_seconds = 14400
+compute_hashes = false
 
 [packages.parser_config.version]
 kind = "jmespath"
@@ -222,6 +234,7 @@ parser_type = "rule"
 fetch_url = "https://api.github.com/repos/LingyunStudio/RustMusic/releases/latest"
 archs = ["x86_64", "aarch64"]
 interval_seconds = 14400
+compute_hashes = false
 
 [packages.parser_config.version]
 kind = "jmespath"
@@ -248,6 +261,7 @@ parser_type = "rule"
 fetch_url = "https://api.github.com/repos/msojocs/wechat-web-devtools-linux/releases/latest"
 archs = ["x86_64"]
 interval_seconds = 14400
+compute_hashes = false
 
 [packages.parser_config.version]
 kind = "jmespath"
@@ -270,6 +284,7 @@ parser_type = "rule"
 fetch_url = "https://api.github.com/repos/qingjian-team/qingjian/releases/latest"
 archs = ["x86_64"]
 interval_seconds = 14400
+compute_hashes = false
 
 [packages.parser_config.version]
 kind = "jmespath"
@@ -293,6 +308,7 @@ parser_type = "rule"
 fetch_url = "https://api.github.com/repos/lbjlaq/Antigravity-Manager/releases/tags/preview"
 archs = ["x86_64", "aarch64"]
 interval_seconds = 14400
+compute_hashes = false
 
 [packages.parser_config.version]
 kind = "jmespath"

@@ -8,12 +8,17 @@ from aur_metadata.parsers.base import BaseParser
 
 @dataclass(frozen=True)
 class PackageEntry:
-    """单个包的注册信息"""
+    """单个包的注册信息
+
+    ``compute_hashes`` 为真时，采集流程在拿到版本与 URL 后下载各架构安装包并
+    计算校验和；否则校验和由消费方（aur-auto-update）下载计算。
+    """
 
     name: str
     parser: BaseParser
     fetch_url: str
     archs: list[ArchEnum]
+    compute_hashes: bool = False
 
 
 class PackageRegistry:

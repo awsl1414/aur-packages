@@ -11,7 +11,8 @@
         "name": "qq",
         "version": "3.2.31_260710",
         "urls":          { "<arch>": "<原始未签名下载 URL>" },
-        "download_urls": { "<arch>": "<实时可下载 URL or null>" }
+        "download_urls": { "<arch>": "<实时可下载 URL or null>" },
+        "hashes":        { "<arch>": { "<algo>": "<hex>" } } | null
       }
     }
 
@@ -21,13 +22,14 @@
 GetSign 签名的临时链接，会过期；值为 null 表示该架构签名失败），仅供客户端
 下载使用，禁止写入 PKGBUILD。
 
-校验和不在 metadata 端计算：``PackageUpdater`` 按 ``download_urls``（缺失回退
-``urls``）下载安装包后本地计算。
+``hashes`` 为可选的架构 → 算法 → 校验和，只有服务端声明 ``compute_hashes``
+的包才提供。缺失表示本响应没有校验和（包未开启、该架构计算失败，或只提供了
+其他算法），此时客户端下载安装包后本地计算。
 """
 
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -41,11 +43,14 @@ class ParsedPackage:
     - ``urls``：``{arch_value: 原始未签名 URL}``，写入 PKGBUILD ``source_<arch>=()``
     - ``download_urls``：``{arch_value: 实时可下载 URL}``，已过滤掉 None/空值；
       下载路径优先使用（QQ 等鉴权源必需），为空字典时回退 ``urls``
+    - ``hashes``：``{arch_value: {algo: hex}}``，服务端已计算的校验和；为空字典表示
+      没有可用值，客户端按生效算法取不到时下载安装包本地计算
     """
 
     version: str
     urls: dict[str, str]
     download_urls: dict[str, str]
+    hashes: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 class ApiParser:
@@ -65,6 +70,24 @@ class ApiParser:
             for arch, value in raw.items()
             if isinstance(arch, str) and isinstance(value, str) and value
         }
+
+    @classmethod
+    def _parse_hashes(cls, raw: Any) -> dict[str, dict[str, str]]:
+        """解析可选的 ``{arch: {algo: hex}}``，逐层丢弃非法条目。
+
+        ``hashes`` 是增量字段：缺失、为 null 或形态不符都只表示「没有服务端校验和」，
+        不构成响应契约违规——校验和本来就有本地计算的回退路径。
+        """
+        if not isinstance(raw, dict):
+            return {}
+        parsed: dict[str, dict[str, str]] = {}
+        for arch, by_algo in raw.items():
+            if not isinstance(arch, str):
+                continue
+            cleaned = cls._clean_str_dict(by_algo)
+            if cleaned:
+                parsed[arch] = cleaned
+        return parsed
 
     def parse(self, response_data: str) -> ParsedPackage | None:
         """解析 metadata API 响应为 ``ParsedPackage``；结构不符返回 None。"""
@@ -92,6 +115,7 @@ class ApiParser:
             version=version,
             urls=urls,
             download_urls=download_urls,
+            hashes=self._parse_hashes(data.get("hashes")),
         )
 
     @staticmethod

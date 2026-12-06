@@ -133,6 +133,10 @@ class PackageConfig:
     本类只做结构层校验（字段齐全、类型正确、调度二选一）；涉及运行时
     注册表的校验（parser_type / archs / cron 语法）在 package_seeder 完成，
     避免 config 层反向依赖 constants/parsers 造成循环导入。
+
+    ``compute_hashes`` 决定校验和在哪一侧计算：false 时本服务只采集版本与
+    URL，由 aur-auto-update 下载计算；true 时本服务在采集时下载安装包并计算，
+    结果随快照经 API 返回。这是该决策的唯一开关。
     """
 
     name: str
@@ -144,6 +148,8 @@ class PackageConfig:
     interval_seconds: int | None
     cron_expr: str | None
     description: str | None
+    # 缺省 false：只采集版本与 URL，校验和由消费方下载计算
+    compute_hashes: bool = False
 
     @property
     def schedule_type(self) -> str:
@@ -303,6 +309,7 @@ def load_packages(path: Path | str | None = None) -> list[PackageConfig]:
             "interval_seconds",
             "cron_expr",
             "description",
+            "compute_hashes",
         }
         if unknown_keys:
             errors.append(f"{label}: 未知字段 {sorted(unknown_keys)}")
@@ -352,6 +359,11 @@ def load_packages(path: Path | str | None = None) -> list[PackageConfig]:
             errors.append(f"{label}: description 必须为字符串")
             continue
 
+        compute_hashes: bool = item.get("compute_hashes", False)
+        if not isinstance(compute_hashes, bool):
+            errors.append(f"{label}: compute_hashes 必须为布尔值")
+            continue
+
         interval_seconds: int | None = item.get("interval_seconds")
         cron_expr: str | None = item.get("cron_expr")
         if (interval_seconds is None) == (cron_expr is None):
@@ -381,6 +393,7 @@ def load_packages(path: Path | str | None = None) -> list[PackageConfig]:
                 interval_seconds=interval_seconds,
                 cron_expr=cron_expr,
                 description=description,
+                compute_hashes=compute_hashes,
             )
         )
 

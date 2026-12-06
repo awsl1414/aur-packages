@@ -26,6 +26,15 @@
 
 字段说明与 TOML 子表头注意事项见 `configs/packages.toml` 文件头注释。
 
+**校验和在哪里算**：默认由 updater 在 GitHub Actions 里下载安装包后计算。新增包按渠道定：
+获取渠道是 GitHub Releases 或 PyPI 时，显式写 `compute_hashes = false`；其他渠道（国内上游、
+自有 CDN、需鉴权下载等）不要自行决定，先问用户在哪一侧计算，得到答复再写配置。
+
+上游在国内、境外下载慢或不稳的包，在 `[[packages]]` 条目里加 `compute_hashes = true`，改由
+metadata 服务（国内部署）在采集时下载并计算，随 API 返回。这是唯一开关，不要在 `config.yaml`
+另设。开启意味着服务每轮采集都会下载一次安装包（版本未变也下载，以捕捉滚动发布的同名文件覆盖），
+上游文件很大时把采集周期调长。
+
 ## 第 3 步：配置 updater
 
 在 `config.yaml`（仓库根）中添加包配置：

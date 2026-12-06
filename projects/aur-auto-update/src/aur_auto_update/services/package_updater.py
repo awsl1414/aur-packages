@@ -5,10 +5,12 @@
 架构设计：
 1. 并行更新所有维护的 AUR 包（使用 asyncio.gather）
 2. 上游解析优先由 aur-metadata 的 API 完成，客户端消费
-   {version, urls, download_urls} 结构；GitHub 来源包在 API 请求失败时回退到
+   {version, urls, download_urls, hashes} 结构；GitHub 来源包在 API 请求失败时回退到
    本地 release 解析
-3. 校验和一律由客户端按 download_urls（QQ 等鉴权源的实时签名链接；缺失时退回
-   urls）下载安装包后本地计算
+3. 校验和优先取 API 的 hashes（服务端声明 compute_hashes 的包，由国内部署的 metadata
+   计算）；取不到时按 download_urls（QQ 等鉴权源的实时签名链接；缺失时退回 urls）
+   下载安装包后本地计算。版本前进路径只下载缺失的架构；版本未变与版本降级要核对
+   上游当前文件，一律本地下载
 """
 
 import asyncio
@@ -168,20 +170,38 @@ class PackageUpdater:
         new_version: str,
         hash_algorithm: str,
         verify_only: bool = False,
+        skip_server_hashes: bool = False,
     ) -> tuple[dict[str, str], bool]:
-        """下载各架构安装包并在本地计算校验和。
+        """取得各架构校验和：优先取 metadata 响应的 ``hashes``，缺失的架构下载本地计算。
 
-        下载链接优先取 ``parsed.download_urls``（QQ 等鉴权源的实时签名链接，
-        原始 urls 直接下载会被上游拒绝），缺失时退回 ``parsed.urls``。
+        ``hashes`` 中该架构存在生效算法的值时直接使用，不再下载——这正是把计算
+        放在国内 metadata 一侧的意义：境外 CI 省掉一次安装包下载。取不到时（包未
+        开启服务端计算、该架构计算失败，或只提供了别的算法）回退下载，链接优先
+        ``parsed.download_urls``（QQ 等鉴权源的实时签名链接），缺失时退回
+        ``parsed.urls``。
 
-        返回 ``(checksums, success)``。写路径（``verify_only=False``）在任一架构
-        下载失败、或仍有架构未获得校验和时返回 ``False``（放弃更新，避免新 pkgver
-        配旧校验和）；``verify_only=True`` 时即便全部失败也返回 ``success=True``，
-        但 ``checksums`` 可能为空，调用方需自行检查空字典。
+        ``skip_server_hashes=True`` 强制全程本地下载。版本未变与版本降级两条路径
+        用它：它们要核对的是上游**当前**文件，而 ``hashes`` 是上一轮采集的快照，
+        采集之后发生的同名文件覆盖它看不出来。
+
+        返回 ``(checksums, success)``。写路径（``verify_only=False``）在任一应算架构
+        既无服务端值也下载失败、或仍有架构未获得校验和时返回 ``False``（放弃更新，
+        避免新 pkgver 配旧校验和）；``verify_only=True`` 时即便全部失败也返回
+        ``success=True``，但 ``checksums`` 可能为空，调用方需自行检查空字典。
         """
+        checksums: dict[str, str] = {}
         arch_urls: dict[str, str] = {}
         missing_url: list[str] = []
         for arch in supported_archs:
+            server_value: str | None = (
+                None
+                if skip_server_hashes
+                else parsed.hashes.get(arch.value, {}).get(hash_algorithm)
+            )
+            if server_value:
+                checksums[arch.value] = server_value
+                continue
+
             url = parsed.download_urls.get(arch.value) or parsed.urls.get(arch.value)
             if url:
                 arch_urls[arch.value] = url
@@ -189,14 +209,20 @@ class PackageUpdater:
                 missing_url.append(arch.value)
                 logger.error("  %s 架构缺少下载 URL，无法计算校验和", arch.value)
 
+        if checksums:
+            logger.info("  采用服务端校验和: %s", sorted(checksums))
+
         # 先判 URL 完整性再下载：写路径缺任一架构都会整体放弃（见下方完整性校验），
         # 提前返回可避免白下载其余架构的几百 MB 安装包
         if missing_url and not verify_only:
             logger.error("  以下架构无下载 URL，放弃更新: %s", missing_url)
             return {}, False
         if not arch_urls:
-            logger.error("  所有支持架构均无下载 URL")
-            return {}, False
+            if not checksums:
+                logger.error("  所有支持架构均无下载 URL 且无服务端校验和")
+                return {}, False
+            # 服务端已覆盖全部架构，无需下载
+            return checksums, True
 
         logger.info("  下载安装包并本地计算校验和: %s", list(arch_urls))
         downloaded, success = await self._download_and_verify(
@@ -209,20 +235,22 @@ class PackageUpdater:
         if not success:
             return downloaded, False
 
+        checksums.update(downloaded)
+
         # 完整性校验：缺失架构会把旧文件的校验和随新 pkgver 一起留在 PKGBUILD，
         # makepkg 校验必炸，故写路径视为整体失败
         missing = [
-            arch.value for arch in supported_archs if arch.value not in downloaded
+            arch.value for arch in supported_archs if arch.value not in checksums
         ]
         if missing:
             if verify_only:
                 logger.warning(
                     "  以下架构未获得校验和（仅验证模式，不中断）: %s", missing
                 )
-                return downloaded, True
+                return checksums, True
             logger.error("  以下架构未获得校验和，放弃更新: %s", missing)
-            return downloaded, False
-        return downloaded, True
+            return checksums, False
+        return checksums, True
 
     async def _download_and_verify(
         self,
@@ -461,9 +489,11 @@ class PackageUpdater:
                 "  跳过更新: 新版本 %s 低于当前版本 %s", new_version, current_version
             )
             logger.info("  说明: 当前包版本较新，无需降级")
-            logger.info("  注意: 仍将下载远端文件校验...")
 
-            # verify_only=True 时即便全部失败也返回 True，需自行校验空 checksums
+            # 降级只做校验、不改写 PKGBUILD，必须核对上游**当前**文件；服务端
+            # 校验和来自上一轮采集快照，上游可能已在采集后覆盖同名文件，故这里
+            # 一律本地下载，不复用 hashes。
+            logger.info("  注意: 将下载远端文件校验...")
             checksums, _ = await self._get_checksums(
                 parsed,
                 supported_archs,
@@ -471,6 +501,7 @@ class PackageUpdater:
                 new_version,
                 hash_algorithm,
                 verify_only=True,
+                skip_server_hashes=True,
             )
             if not checksums:
                 logger.error("  错误: 降级校验失败，所有架构均未拿到校验和")
@@ -493,13 +524,16 @@ class PackageUpdater:
             else:
                 logger.warning("  无法获取 %s 架构的当前哈希值", arch.value)
 
-        # 下载远端文件并计算校验和
+        # 下载远端文件并计算校验和。同版本分支的唯一职责就是发现「版本号没变、
+        # 文件被覆盖」，只有实际下载当前文件才检测得到；服务端 hashes 是上一轮
+        # 采集的快照，采集后发生的覆盖它看不到，因此这里不复用。
         new_checksums, success = await self._get_checksums(
             parsed,
             supported_archs,
             package_name,
             new_version,
             hash_algorithm,
+            skip_server_hashes=True,
         )
         if not success:
             return False

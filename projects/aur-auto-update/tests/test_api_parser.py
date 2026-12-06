@@ -160,3 +160,74 @@ class TestApiParseDownloadUrls:
         parsed = parser.parse(json.dumps(data))
         assert parsed is not None
         assert parsed.download_urls == {}
+
+
+class TestApiParseHashes:
+    def test_missing_hashes_defaults_to_empty(self) -> None:
+        """未提供 hashes（包未开启服务端计算）→ 空字典，按本地下载处理"""
+        parser = ApiParser()
+        data = {
+            "code": 0,
+            "data": {
+                "version": "1.0",
+                "urls": {"x86_64": "https://x"},
+                "download_urls": {},
+            },
+        }
+        parsed = parser.parse(json.dumps(data))
+        assert parsed is not None
+        assert parsed.hashes == {}
+
+    def test_null_hashes_treated_as_absent(self) -> None:
+        """hashes 为 null（服务端未计算）不构成契约违规"""
+        parser = ApiParser()
+        data = {
+            "code": 0,
+            "data": {
+                "version": "1.0",
+                "urls": {"x86_64": "https://x"},
+                "download_urls": {},
+                "hashes": None,
+            },
+        }
+        parsed = parser.parse(json.dumps(data))
+        assert parsed is not None
+        assert parsed.hashes == {}
+
+    def test_parses_arch_algo_values(self) -> None:
+        parser = ApiParser()
+        hashes = {
+            "x86_64": {"b2": "b2x", "sha512": "s512x", "sha256": "s256x"},
+            "aarch64": {"b2": "b2a"},
+        }
+        data = {
+            "code": 0,
+            "data": {
+                "version": "1.0",
+                "urls": {"x86_64": "https://x", "aarch64": "https://a"},
+                "download_urls": {},
+                "hashes": hashes,
+            },
+        }
+        parsed = parser.parse(json.dumps(data))
+        assert parsed is not None
+        assert parsed.hashes == hashes
+
+    def test_invalid_entries_are_dropped(self) -> None:
+        """非字符串/空值条目被丢弃，不因个别脏值让整个响应失败"""
+        parser = ApiParser()
+        data = {
+            "code": 0,
+            "data": {
+                "version": "1.0",
+                "urls": {"x86_64": "https://x", "aarch64": "https://a"},
+                "download_urls": {},
+                "hashes": {
+                    "x86_64": {"b2": "b2x", "sha512": None, "sha256": ""},
+                    "aarch64": "not-a-dict",
+                },
+            },
+        }
+        parsed = parser.parse(json.dumps(data))
+        assert parsed is not None
+        assert parsed.hashes == {"x86_64": {"b2": "b2x"}}

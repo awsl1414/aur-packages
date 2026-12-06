@@ -117,12 +117,16 @@ class _FakeGithub:
 
 
 def _metadata_body(
-    version: str, urls: dict[str, str], download_urls: dict[str, str] | None = None
+    version: str,
+    urls: dict[str, str],
+    download_urls: dict[str, str] | None = None,
+    hashes: dict[str, dict[str, str]] | None = None,
 ) -> str:
     """构造 metadata API 的成功响应。
 
     ``download_urls`` 缺省为 urls（无鉴权源时两者一致）；传 ``{}`` 模拟 refresh
-    路径不提供实时链接、消费方回退 urls 的场景。
+    路径不提供实时链接、消费方回退 urls 的场景。``hashes`` 缺省为 null，模拟
+    服务端未计算校验和（包未声明 ``compute_hashes``）。
     """
     return json.dumps(
         {
@@ -133,6 +137,7 @@ def _metadata_body(
                 "version": version,
                 "urls": urls,
                 "download_urls": urls if download_urls is None else download_urls,
+                "hashes": hashes,
             },
         }
     )
@@ -412,3 +417,61 @@ async def test_partial_failure_does_not_block_other_packages(tmp_path: Path) -> 
     # 成功包的 PKGBUILD 已写入新版本；失败包的 PKGBUILD 原样未动
     assert "pkgver=5.5.0" in pkg_good.read_text(encoding="utf-8")
     assert pkg_bad.read_text(encoding="utf-8") == _QINGJIAN_PKGBUILD
+
+
+# ── 服务端校验和：逐包决定计算位置 ──────────────────────────────────────────
+
+
+async def test_server_hashes_skip_download_and_write_pkgbuild(tmp_path: Path) -> None:
+    """metadata 提供了生效算法 → 不下载安装包，直接用服务端值改写 PKGBUILD
+
+    这是逐包分流的意义：上游在国内的包由 metadata 计算，境外 CI 不再下载。
+    """
+    pkgbuild = _write_pkgbuild(tmp_path, _SOLOMD_PKGBUILD)
+    x64 = "https://example.invalid/solomd_5.5.0_amd64.deb"
+    arm = "https://example.invalid/solomd_5.5.0_arm64.deb"
+    server_hashes = {"x86_64": {"b2": "srv-b2-x"}, "aarch64": {"b2": "srv-b2-a"}}
+    updater, downloader = _updater(
+        tmp_path, _metadata_body("5.5.0", {"x86_64": x64, "aarch64": arm}, hashes=server_hashes)
+    )
+    config = PackageConfig(
+        name="solomd", pkgbuild="PKGBUILD", arch=["x86_64", "aarch64"]
+    )
+
+    assert await updater.update_package("solomd", config) is True
+
+    content = pkgbuild.read_text(encoding="utf-8")
+    assert "pkgver=5.5.0" in content
+    assert f'source_x86_64=("{x64}")' in content
+    assert f'source_aarch64=("{arm}")' in content
+    assert "b2sums_x86_64=('srv-b2-x')" in content
+    assert "b2sums_aarch64=('srv-b2-a')" in content
+    assert downloader.requested_urls == {}
+
+
+async def test_server_hashes_missing_arch_downloads_only_that_arch(
+    tmp_path: Path,
+) -> None:
+    """服务端只覆盖部分架构 → 只为缺失架构下载，覆盖架构用服务端值"""
+    pkgbuild = _write_pkgbuild(tmp_path, _SOLOMD_PKGBUILD)
+    x64 = "https://example.invalid/solomd_5.5.0_amd64.deb"
+    arm = "https://example.invalid/solomd_5.5.0_arm64.deb"
+    updater, downloader = _updater(
+        tmp_path,
+        _metadata_body(
+            "5.5.0",
+            {"x86_64": x64, "aarch64": arm},
+            hashes={"x86_64": {"b2": "srv-b2-x"}},
+        ),
+    )
+    config = PackageConfig(
+        name="solomd", pkgbuild="PKGBUILD", arch=["x86_64", "aarch64"]
+    )
+
+    assert await updater.update_package("solomd", config) is True
+
+    content = pkgbuild.read_text(encoding="utf-8")
+    local = downloader.expected_checksum()
+    assert "b2sums_x86_64=('srv-b2-x')" in content
+    assert f"b2sums_aarch64=('{local}')" in content
+    assert downloader.requested_urls == {"aarch64": arm}

@@ -1,8 +1,9 @@
 -- aur-metadata —— 定时采集结果库 schema（SQLite）
 --
--- 业务定位：定时任务按 packages 配置抓取各包版本与下载 URL，
--- 落库后供 aur-packages 更新 PKGBUILD 时查询。两张表 + 一个取「最新版本」的视图。
--- 校验和不在本库计算：消费方下载安装包后本地计算。
+-- 业务定位：定时任务按 packages 配置抓取各包版本与下载 URL，落库后供 aur-packages
+-- 更新 PKGBUILD 时查询。两张表 + 一个取「最新版本」的视图。
+-- 校验和默认由消费方下载安装包后本地计算；packages.compute_hashes 为真的包由本服务
+-- 在采集时计算，结果存 package_versions.hashes。
 --
 -- 与 ORM 的关系：Tortoise ORM 模型字段须与本文件保持一致；本文件作为
 -- 数据库结构的事实来源（source of truth），便于直接初始化或迁移比对。
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS packages (
     archs            TEXT    NOT NULL,                          -- 支持架构，JSON 数组，如 ["x86_64","aarch64"]
     parser_config    TEXT,                                      -- parser 构造参数 JSON（可空），如 {"region":"sg"} / {"urls":{"x86_64":"..."}}
     enabled          INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),     -- 是否纳入定时采集
+    compute_hashes   INTEGER NOT NULL DEFAULT 0 CHECK (compute_hashes IN (0, 1)), -- 1=采集时下载安装包并计算校验和，0=由消费方计算
     schedule_type    TEXT    NOT NULL DEFAULT 'interval' CHECK (schedule_type IN ('interval', 'cron')), -- 调度模式
     interval_seconds INTEGER CHECK (interval_seconds IS NULL OR interval_seconds > 0), -- interval 模式下的采集间隔（秒）
     cron_expr        TEXT,                                      -- cron 模式下的标准 5 字段表达式，如 "30 3 * * *"
@@ -50,14 +52,15 @@ CREATE INDEX IF NOT EXISTS idx_packages_enabled ON packages (enabled);
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 版本快照：版本变化或采集失败时新增一行。
--- 版本未变时复用现有 success 行（只刷新 urls 与 fetched_at），不新增历史。校验和由消费方（aur-auto-update）下载后本地计算，
--- 本表不存储 hash。
+-- 版本未变时复用现有 success 行（只刷新 urls、hashes 与 fetched_at），不新增历史。
+-- hashes 仅在包声明 compute_hashes 时为非 NULL；其余包的校验和由消费方下载后计算。
 -- ─────────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS package_versions (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     package_id  INTEGER NOT NULL,                                -- 所属包，关联 packages.id（ON DELETE CASCADE）
     version     TEXT,                                            -- 解析到的版本号；版本抓取失败时为 NULL
     urls        TEXT,                                            -- 各架构原始下载 URL JSON（arch→url），成功时写入
+    hashes      TEXT,                                            -- 各架构校验和 JSON（arch→{algo→hex}），未计算包的快照为 NULL
     status      TEXT    NOT NULL CHECK (status IN ('success', 'failed')), -- 仅反映版本抓取结果
     error       TEXT,                                            -- failed 时记录失败原因
     fetched_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),   -- 采集时间
@@ -82,6 +85,7 @@ SELECT
     v.id           AS version_id,  -- 最新成功版本快照 id（无成功快照时为 NULL）
     v.version,                     -- 版本号
     v.urls,                        -- 各架构原始下载 URL JSON
+    v.hashes,                      -- 各架构校验和 JSON（未计算校验和的包为 NULL）
     v.fetched_at                   -- 最新成功快照采集时间（UTC，ISO8601）
 FROM packages p
 LEFT JOIN package_versions v ON v.id = (
