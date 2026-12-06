@@ -43,6 +43,11 @@
 - **WHEN** `hashes_expected` 为 `false`，或响应不含该字段
 - **THEN** 系统本地下载计算，不产生告警
 
+#### Scenario: 承诺提供却连回退入口都没有
+- **WHEN** `hashes_expected` 为 `true`，且该架构既无服务端值、也无任何可下载 URL
+- **THEN** 按既有失败语义处理：写路径整体放弃更新，仅验证路径记为无法验证；
+  MUST NOT 跳过该架构的校验继续写盘
+
 ### Requirement: 校验和与版本来源的一致性
 
 系统 SHALL 只使用与当前版本来源同一次获取得到的校验和：metadata 响应中的 `hashes` 必须来自该响应

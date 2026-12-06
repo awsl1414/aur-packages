@@ -90,3 +90,13 @@ false 时保持「只采集版本与 URL、由更新工具下载计算」，为 
 #### Scenario: 开启计算但本轮某架构缺失
 - **WHEN** 查询一个开启计算、但本轮某架构计算失败的包
 - **THEN** 响应沿用快照，缺失架构不出现，查询不触发补算
+
+### Requirement: 开关是返回校验和的前提
+
+系统 SHALL 以当前配置的 `compute_hashes` 决定是否返回快照中残留的 `hashes`，MUST NOT 在开关关闭后
+继续返回历史值。`hashes` 与 `hashes_expected` SHALL 由同一次开关读取得出，不得出现「声称承诺却
+不返回」或「返回了却声称不负责」的矛盾组合。
+
+#### Scenario: 开关改回 false 而快照仍有旧值
+- **WHEN** `packages.toml` 把某包的 `compute_hashes` 改回 false，而快照里仍是上一轮计算出的 `hashes`
+- **THEN** 查询返回 `hashes: null`、`hashes_expected: false`，不返回过期校验和

@@ -6,7 +6,7 @@
       `packages` 表新增同名列，seeder 按定义字段 upsert
 - [x] 1.2 schema 与 ORM：`package_versions` 新增 `hashes`（JSON，可空）；`v_latest_versions` 带出该列
 - [x] 1.3 `PackageInfo` 新增可选 `hashes: dict[str, dict[str, str]] | None = None`；查询接口带出快照值
-- [ ] 1.4 `PackageInfo` 新增 `hashes_expected: bool`，由 `entry.compute_hashes` 投影；
+- [x] 1.4 `PackageInfo` 新增 `hashes_expected: bool`，由 `entry.compute_hashes` 投影；
       `docs/api.md` 补字段说明与示例（只描述「本服务是否承诺提供校验和」，不写 server/client）
 
 ## 2. 服务端计算
@@ -15,9 +15,9 @@
 - [x] 2.2 计算失败按架构降级（记日志、不落 failed 行）；版本未变时同样重算并随快照刷新 `hashes`
 - [x] 2.3 客户端取用：`ParsedPackage` 新增 `hashes`；`_get_checksums` 先取生效算法、只为缺失架构下载；
       GitHub 回退不携带 `hashes`
-- [ ] 2.4 删除 `skip_server_hashes` 参数及其两处调用（版本未变、版本降级），三条版本路径统一
+- [x] 2.4 删除 `skip_server_hashes` 参数及其两处调用（版本未变、版本降级），三条版本路径统一
       「有值即用」；版本降级不再下载，直接以快照值判定上游文件是否变化
-- [ ] 2.5 `ParsedPackage` 解析 `hashes_expected`（缺省 `false`）；当其为 `true` 且需要回退下载时，
+- [x] 2.5 `ParsedPackage` 解析 `hashes_expected`（缺省 `false`）；当其为 `true` 且需要回退下载时，
       记 WARNING 指明缺失架构，`false` 不告警
 
 ## 3. 测试
@@ -25,9 +25,9 @@
 - [x] 3.1 metadata：开启/未开启两路径的采集落库、三算法一致、版本未变刷新、单架构失败降级、查询响应形状
 - [x] 3.2 auto-update：生效算法命中时不下载、缺失时回退、部分架构混合，PKGBUILD 文本断言
 - [x] 3.3 离线夹具：`FakeFetcher.fetch_hashes` 按 URL 供值并计数，不触网
-- [ ] 3.4 三条版本路径命中服务端值均不下载：版本未变时哈希一致不改写、哈希不同自增 `pkgrel`；
+- [x] 3.4 三条版本路径命中服务端值均不下载：版本未变时哈希一致不改写、哈希不同自增 `pkgrel`；
       版本降级只验证不改写
-- [ ] 3.5 `hashes_expected=true` 回退记 WARNING、`false` 与字段缺失不告警；metadata 侧断言
+- [x] 3.5 `hashes_expected=true` 回退记 WARNING、`false` 与字段缺失不告警；metadata 侧断言
       响应 `hashes_expected` 与 `compute_hashes` 一致
 
 ## 4. 文档与验证
@@ -43,8 +43,10 @@
 
 验证记录：
 
-- 2026-12-06 本机 `uv run --no-sync pytest`：aur-metadata 300 passed、aur-auto-update 213 passed；
-  `uv run --no-sync ruff check projects/`、`uv run --no-sync ty check projects/` 均通过。
+- 2026-12-07 合入 `dev` 后复验（含审查工位的补测）：
+  aur-metadata 302 passed、aur-auto-update 225 passed；`ruff check`、`ty check`、
+  `openspec validate --all --strict`（15/15）均通过；`grep -rn "skip_server_hashes" projects/ docs/`
+  与 `grep -rn "hash_source" projects/ docs/` 均无命中。
 - 4.3 未执行：需要先部署新版 aur-metadata 镜像并把目标包挂上真实上游后回放，属部署操作，待授权。
   部署前注意 schema 变更：`packages.compute_hashes` 与 `package_versions.hashes` 为新增列，
   按既有约定删 `data/aur_packages.db` 后重启即可（采集结果由定时任务再生）。
