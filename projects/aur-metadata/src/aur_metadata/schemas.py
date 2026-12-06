@@ -20,7 +20,12 @@ class PackageInfo(BaseModel):
       此时消费方应回退 ``urls`` 或自行完成鉴权；
     - ``hashes``：``{架构: {算法: 小写十六进制}}``，仅 ``packages.toml`` 声明
       ``compute_hashes = true`` 的包提供，``None`` 表示本服务默认不计算校验和或本轮
-      全部架构失败。缺少某架构表示该架构本轮计算失败，消费方对缺失部分回退下载计算。
+      全部架构失败。缺少某架构表示该架构本轮计算失败，消费方对缺失部分回退下载计算；
+    - ``hashes_expected``：包级期望值，``true`` 表示该包声明了 ``compute_hashes = true``、
+      本服务承诺在快照中提供校验和。它只陈述「本服务是否承诺提供校验和」这一事实，
+      不编码计算发生在哪一侧或由哪个进程产生；与 ``hashes`` 的实际值无关，因此
+      全部架构计算失败时仍为 ``true``，消费方据此区分「按设计本地计算」与
+      「服务端应给未给」。
     """
 
     name: str
@@ -28,3 +33,4 @@ class PackageInfo(BaseModel):
     urls: dict[str, str]
     download_urls: dict[str, str | None] = {}
     hashes: dict[str, dict[str, str]] | None = None
+    hashes_expected: bool = False

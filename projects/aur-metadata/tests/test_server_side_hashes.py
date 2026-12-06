@@ -49,6 +49,7 @@ async def test_compute_hashes_off_does_not_download(db, make_package) -> None:
     info = await svc.collect_version("qq")
 
     assert info.hashes is None
+    assert info.hashes_expected is False
     assert fetcher.hash_calls == 0
     row: PackageVersion = await PackageVersion.get(status="success")
     assert row.hashes is None
@@ -62,6 +63,7 @@ async def test_compute_hashes_on_persists_all_algorithms(db, make_package) -> No
     info = await svc.collect_version("qq")
 
     assert info.hashes == _EXPECTED
+    assert info.hashes_expected is True
     assert fetcher.hash_calls == 2
     row: PackageVersion = await PackageVersion.get(status="success")
     assert json.loads(row.hashes or "{}") == _EXPECTED
@@ -69,6 +71,7 @@ async def test_compute_hashes_on_persists_all_algorithms(db, make_package) -> No
     # 查询路径只读快照，不再下载
     reread = await svc.get_info("qq")
     assert reread.hashes == _EXPECTED
+    assert reread.hashes_expected is True
     assert fetcher.hash_calls == 2
 
 
@@ -113,7 +116,11 @@ async def test_single_arch_failure_keeps_collection_successful(
 async def test_all_arch_failure_keeps_version_and_leaves_hashes_empty(
     db, make_package
 ) -> None:
-    """全部架构失败：采集成功，hashes 为空，消费方按其回退语义处理"""
+    """全部架构失败：采集成功，hashes 为空，hashes_expected 仍为 true
+
+    hashes_expected 是包级承诺（``compute_hashes``），与实际是否算成功无关；
+    全部失败时仍为 true，消费方才能把回退下载识别为「服务端应给未给」而非按设计。
+    """
     await make_package()
     svc, _ = _service(None, compute_hashes=True)
 
@@ -121,6 +128,7 @@ async def test_all_arch_failure_keeps_version_and_leaves_hashes_empty(
 
     assert info.version == "1.2.3"
     assert info.hashes is None
+    assert info.hashes_expected is True
     assert await PackageVersion.filter(status="success").count() == 1
     assert await PackageVersion.filter(status="failed").count() == 0
 
@@ -138,6 +146,7 @@ async def test_resolve_failure_skips_that_arch(db, make_package) -> None:
 
     # aarch64 无签名映射 → resolve 返回 None → 跳过该架构
     assert info.hashes == {"x86_64": _HASHES_X86}
+    assert info.hashes_expected is True
     assert fetcher.hash_calls == 1
 
 
@@ -157,6 +166,7 @@ async def test_turning_switch_off_hides_persisted_hashes(db, make_package) -> No
     assert info.version == "1.2.3"
     assert info.urls
     assert info.hashes is None
+    assert info.hashes_expected is False
 
 
 async def test_resolve_exception_degrades_that_arch(db, make_package) -> None:

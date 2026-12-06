@@ -177,8 +177,11 @@ class PackageService:
         # 键集按当前 archs 收敛，与 urls 同规则。开关是返回 hashes 的前提：配置关掉
         # compute_hashes 后，旧快照里的值在下一轮采集刷新前仍是历史数据，但对外必须
         # 表现为「本服务不计算」，否则消费方会拿过期校验和跳过下载。
+        # hashes_expected 与 hashes 的门控同源：两者必须是同一个开关的同一次读取，
+        # 否则配置变更后会出现「声称承诺、却不返回」或反过来的自相矛盾响应。
+        compute_hashes: bool = entry.compute_hashes
         persisted_hashes: dict[str, dict[str, str]] = (
-            json.loads(latest.hashes) if latest.hashes and entry.compute_hashes else {}
+            json.loads(latest.hashes) if latest.hashes and compute_hashes else {}
         )
         hashes: dict[str, dict[str, str]] | None = (
             {
@@ -189,7 +192,13 @@ class PackageService:
             if persisted_hashes
             else None
         )
-        return PackageInfo(name=name, version=latest.version, urls=urls, hashes=hashes)
+        return PackageInfo(
+            name=name,
+            version=latest.version,
+            urls=urls,
+            hashes=hashes,
+            hashes_expected=compute_hashes,
+        )
 
     async def _attach_download_urls(
         self, entry: PackageEntry, info: PackageInfo
@@ -259,12 +268,14 @@ class PackageService:
         info: PackageInfo | None = await self._read_info(name, entry)
         if info is not None:
             return info
-        # 刚落 success version 却读不到属异常兜底，用快照内容占位
+        # 刚落 success version 却读不到属异常兜底，用快照内容占位；
+        # hashes_expected 仍按开关投影，与查询路径同一来源
         return PackageInfo(
             name=name,
             version=snapshot.version,
             urls=snapshot.urls,
             hashes=snapshot.hashes or None,
+            hashes_expected=entry.compute_hashes,
         )
 
     @staticmethod

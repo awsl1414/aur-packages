@@ -16,7 +16,7 @@ from aur_metadata.api.v1.packages import (
     refresh_package,
     reload_packages,
 )
-from aur_metadata.response import BizError, ErrorCode
+from aur_metadata.response import ApiResponse, BizError, ErrorCode
 from aur_metadata.schemas import PackageInfo
 from aur_metadata.services.package_service import (
     CollectThrottledError,
@@ -131,6 +131,33 @@ async def test_get_package_success() -> None:
     resp = await get_package("qq", service=svc)
     assert resp.code == 0
     assert resp.data is not None and resp.data.version == "1.0.0"
+
+
+@pytest.mark.parametrize(
+    ("compute_hashes", "hashes"),
+    [(True, {"x86_64": {"b2": "ab", "sha512": "cd"}}), (False, None)],
+)
+async def test_get_package_projects_hashes_expected(
+    compute_hashes: bool, hashes: dict[str, dict[str, str]] | None
+) -> None:
+    """hashes_expected 由 compute_hashes 投影，且不被响应模型过滤
+
+    hashes 仍是现状：开启且有值时有值、关闭时为 null。两者由同一开关决定，
+    不会出现「声称承诺却不返回」或反过来的矛盾组合。
+    """
+    info = PackageInfo(
+        name="qq",
+        version="1.0.0",
+        urls={"x86_64": "u"},
+        hashes=hashes,
+        hashes_expected=compute_hashes,
+    )
+    resp = await get_package("qq", service=_svc_pkg(info=info))
+
+    # 过一遍 response_model 的校验与序列化，确认字段未被过滤
+    body = ApiResponse[PackageInfo].model_validate(resp.model_dump()).model_dump()
+    assert body["data"]["hashes_expected"] is compute_hashes
+    assert body["data"]["hashes"] == hashes
 
 
 # ── refresh_package 异常映射 ────────────────────────────────────────────────
