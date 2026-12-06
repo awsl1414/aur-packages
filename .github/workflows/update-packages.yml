@@ -4,13 +4,20 @@ on:
   schedule:
     - cron: '0 */4 * * *'
   workflow_dispatch:
+    inputs:
+      packages:
+        description: '只检查这些包（逗号或空格分隔，可写 config.yaml 配置键或 packages/ 目录名；留空检查全部启用包）'
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
+# 手动按包检查与定时运行写同一批 packages/ 文件和同一分支，必须共用并发组。
+# 只有定时运行取消进行中的同组运行：手动检查不打断可能正在推送 AUR 的定时运行。
 concurrency:
   group: update-packages
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'schedule' }}
 
 env:
   GIT_AUTHOR_NAME: "github-actions[bot]"
@@ -43,6 +50,69 @@ jobs:
             uv.lock
             projects/*/pyproject.toml
 
+      # 手动按包检查的入口：输入在更新前一次性校验，错字或禁用包在这里暴露，
+      # 而不是让 updater 静默跳过。空输入（含定时触发）不产生任何输出，
+      # 后续步骤保持全量语义。
+      - name: Validate selected packages
+        id: validate
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.packages != '' }}
+        env:
+          REQUESTED: ${{ inputs.packages }}
+        run: |
+          uv run --package aur-auto-update python - <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          from aur_auto_update.config import ConfigLoader
+
+          config = ConfigLoader.load_from_yaml("config.yaml")
+
+          # 配置键与 packages/ 目录名（即 AUR 包名）可能不同，两种写法都接受
+          key_by_name: dict[str, str] = {}
+          for key, package_config in config.packages.items():
+              key_by_name[key] = key
+              key_by_name.setdefault(Path(package_config.pkgbuild).parent.name, key)
+
+          requested = os.environ["REQUESTED"].replace(",", " ").split()
+          if not requested:
+              print("::error::未提供包名，至少指定一个包", file=sys.stderr)
+              sys.exit(1)
+
+          keys: list[str] = []
+          directories: list[str] = []
+          problems: list[str] = []
+          for name in requested:
+              key = key_by_name.get(name)
+              if key is None:
+                  problems.append(f"未知的包名: {name}")
+                  continue
+              if key in keys:
+                  continue
+              package_config = config.packages[key]
+              if not package_config.enable:
+                  problems.append(f"包 {key} 已禁用（enable: false）")
+                  continue
+              pkgbuild = Path(package_config.pkgbuild)
+              if not (config.base_dir / pkgbuild).exists():
+                  problems.append(f"包 {key} 的 PKGBUILD 不存在: {pkgbuild}")
+                  continue
+              keys.append(key)
+              directories.append(pkgbuild.parent.name)
+
+          if problems:
+              for problem in problems:
+                  print(f"::error::{problem}", file=sys.stderr)
+              print(f"可用包名: {', '.join(config.packages)}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"只检查 {len(keys)} 个包: {', '.join(keys)}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"keys={json.dumps(keys, ensure_ascii=False)}\n")
+              output.write(f"dirs={json.dumps(directories, ensure_ascii=False)}\n")
+          PY
+
       - name: Sync dependencies and update packages
         id: run_update
         env:
@@ -56,11 +126,17 @@ jobs:
           AUR_NOTIFY_CHANNELS: ${{ secrets.AUR_NOTIFY_CHANNELS }}
           AUR_NOTIFY_EMAIL_PASSWORD: ${{ secrets.AUR_NOTIFY_EMAIL_PASSWORD }}
           AUR_NOTIFY_BARK_DEVICE_KEY: ${{ secrets.AUR_NOTIFY_BARK_DEVICE_KEY }}
+          CONFIG_KEYS: ${{ steps.validate.outputs.keys }}
         run: |
           uv sync --package aur-auto-update
           summary_file="${RUNNER_TEMP}/update-summary.json"
           set +e
-          uv run --package aur-auto-update aur-auto-update --summary-file "$summary_file"
+          if [ -n "${CONFIG_KEYS}" ]; then
+            mapfile -t PACKAGES < <(jq -r '.[]' <<< "${CONFIG_KEYS}")
+            uv run --no-sync --package aur-auto-update aur-auto-update -p "${PACKAGES[@]}" --summary-file "$summary_file"
+          else
+            uv run --no-sync --package aur-auto-update aur-auto-update --summary-file "$summary_file"
+          fi
           rc=$?
           set -e
 
@@ -90,8 +166,12 @@ jobs:
       # 新包首次更新就失败时上游源很可能已失效，推上去的是装不了的包
       # AUR 查询失败即终止：查询故障无法区分「包存在」与「不存在」，继续跑会
       # 要么漏推、要么误推，两种都掩盖真实问题
+      # 手动指定包时只扫描选中目录：未选中的包可能有前一轮残留改动，不能被这次
+      # 「只检查某个包」的运行顺带提交并推送
       - name: Detect packages to push
         id: detect
+        env:
+          SELECTED_DIRS: ${{ steps.validate.outputs.dirs }}
         run: |
           summary_file="${RUNNER_TEMP}/update-summary.json"
           failed_dirs=$(uv run --no-sync --package aur-auto-update python -c "
@@ -105,17 +185,29 @@ jobs:
                   print(Path(cfg.packages[name].pkgbuild).parent.name)
           " "$summary_file")
 
+          if [ -n "${SELECTED_DIRS}" ]; then
+            mapfile -t SCAN_DIRS < <(jq -r '.[]' <<< "${SELECTED_DIRS}")
+          else
+            SCAN_DIRS=()
+            for pkg_path in packages/*/; do
+              [ -d "$pkg_path" ] || continue
+              SCAN_DIRS+=("$(basename "$pkg_path")")
+            done
+          fi
+
           CHANGED=()
-          for pkg_path in packages/*/; do
-            [ -d "$pkg_path" ] || continue
-            pkg_name=$(basename "$pkg_path")
+          for pkg_name in "${SCAN_DIRS[@]}"; do
             if printf '%s\n' "$failed_dirs" | grep -qxF "$pkg_name"; then
               echo "  跳过 $pkg_name —— 本轮更新失败，已隔离"
               continue
             fi
             reason=""
-            if ! git diff --quiet -- "$pkg_path/PKGBUILD"; then
+            if ! git diff --quiet -- "packages/${pkg_name}/PKGBUILD"; then
               reason="PKGBUILD 已更新"
+            elif [ -n "${SELECTED_DIRS}" ]; then
+              # 手动检查只回写仓库，不推送 AUR，首次发布判定留给定时运行
+              echo "  $pkg_name —— 无更新"
+              continue
             else
               response=$(curl -fsS --max-time 20 \
                 "https://aur.archlinux.org/rpc/v5/info?arg[]=${pkg_name}")
@@ -136,9 +228,15 @@ jobs:
 
           if [ ${#CHANGED[@]} -eq 0 ]; then
             echo "packages=[]" >> "$GITHUB_OUTPUT"
+            if [ -n "${SELECTED_DIRS}" ]; then
+              echo "::notice::选中的包均无更新，不产生提交"
+            fi
           else
             packages=$(printf '%s\n' "${CHANGED[@]}" | jq -R . | jq -s -c .)
             echo "packages=$packages" >> "$GITHUB_OUTPUT"
+            if [ -n "${SELECTED_DIRS}" ]; then
+              echo "::notice::已回写 ${packages}；发布到 AUR 请运行 Push to AUR 工作流"
+            fi
           fi
 
       - name: Upload updated PKGBUILDs
@@ -266,7 +364,12 @@ jobs:
   push-to-aur:
     name: Push ${{ matrix.package }} to AUR
     needs: [update, commit]
-    if: ${{ !cancelled() && needs.commit.result == 'success' && needs.commit.outputs.ready_packages != '[]' }}
+    # 手动触发只回写仓库：手动检查用于排查与验证，AUR 发布走 Push to AUR 工作流
+    if: >-
+      !cancelled()
+      && github.event_name != 'workflow_dispatch'
+      && needs.commit.result == 'success'
+      && needs.commit.outputs.ready_packages != '[]'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -341,6 +444,7 @@ jobs:
             fi
           done
 
+          # 输入校验失败时没有选中集合，但运行仍要显示为失败，注解已由校验步骤给出
           if [ "$failed" = "true" ]; then
             exit 1
           fi
