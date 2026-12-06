@@ -75,36 +75,44 @@ jobs:
               key_by_name[key] = key
               key_by_name.setdefault(Path(package_config.pkgbuild).parent.name, key)
 
-          requested = os.environ["REQUESTED"].replace(",", " ").split()
-          if not requested:
+          request = os.environ["REQUESTED"].replace(",", " ").split()
+          if not request:
               print("::error::未提供包名，至少指定一个包", file=sys.stderr)
               sys.exit(1)
 
           keys: list[str] = []
           directories: list[str] = []
           problems: list[str] = []
-          for name in requested:
+          # 同一包可用配置键与目录名两种写法重复点名，按解析后的配置键去重，
+          # 否则禁用/缺 PKGBUILD 的包会被报告两次
+          seen_keys: set[str] = set()
+          for name in request:
               key = key_by_name.get(name)
               if key is None:
-                  problems.append(f"未知的包名: {name}")
+                  problem = f"未知的包名: {name}"
+              elif key in seen_keys:
                   continue
-              if key in keys:
-                  continue
-              package_config = config.packages[key]
-              if not package_config.enable:
-                  problems.append(f"包 {key} 已禁用（enable: false）")
-                  continue
-              pkgbuild = Path(package_config.pkgbuild)
-              if not (config.base_dir / pkgbuild).exists():
-                  problems.append(f"包 {key} 的 PKGBUILD 不存在: {pkgbuild}")
-                  continue
-              keys.append(key)
-              directories.append(pkgbuild.parent.name)
+              else:
+                  seen_keys.add(key)
+                  package_config = config.packages[key]
+                  if not package_config.enable:
+                      problem = f"包 {key} 已禁用（enable: false）"
+                  else:
+                      pkgbuild = Path(package_config.pkgbuild)
+                      if not (config.base_dir / pkgbuild).exists():
+                          problem = f"包 {key} 的 PKGBUILD 不存在: {pkgbuild}"
+                      else:
+                          problem = ""
+                          keys.append(key)
+                          directories.append(pkgbuild.parent.name)
+              if problem and problem not in problems:
+                  problems.append(problem)
 
           if problems:
               for problem in problems:
                   print(f"::error::{problem}", file=sys.stderr)
-              print(f"可用包名: {', '.join(config.packages)}", file=sys.stderr)
+              names = ", ".join(sorted(set(key_by_name)))
+              print(f"可用包名: {names}", file=sys.stderr)
               sys.exit(1)
 
           print(f"只检查 {len(keys)} 个包: {', '.join(keys)}")
@@ -204,10 +212,6 @@ jobs:
             reason=""
             if ! git diff --quiet -- "packages/${pkg_name}/PKGBUILD"; then
               reason="PKGBUILD 已更新"
-            elif [ -n "${SELECTED_DIRS}" ]; then
-              # 手动检查只回写仓库，不推送 AUR，首次发布判定留给定时运行
-              echo "  $pkg_name —— 无更新"
-              continue
             else
               response=$(curl -fsS --max-time 20 \
                 "https://aur.archlinux.org/rpc/v5/info?arg[]=${pkg_name}")
@@ -234,9 +238,6 @@ jobs:
           else
             packages=$(printf '%s\n' "${CHANGED[@]}" | jq -R . | jq -s -c .)
             echo "packages=$packages" >> "$GITHUB_OUTPUT"
-            if [ -n "${SELECTED_DIRS}" ]; then
-              echo "::notice::已回写 ${packages}；发布到 AUR 请运行 Push to AUR 工作流"
-            fi
           fi
 
       - name: Upload updated PKGBUILDs
@@ -364,10 +365,9 @@ jobs:
   push-to-aur:
     name: Push ${{ matrix.package }} to AUR
     needs: [update, commit]
-    # 手动触发只回写仓库：手动检查用于排查与验证，AUR 发布走 Push to AUR 工作流
+    # 只要本轮有包被更新或首次发布，就推送 AUR；与触发方式无关
     if: >-
       !cancelled()
-      && github.event_name != 'workflow_dispatch'
       && needs.commit.result == 'success'
       && needs.commit.outputs.ready_packages != '[]'
     runs-on: ubuntu-latest

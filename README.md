@@ -37,8 +37,8 @@ uv run --package aur-metadata aur-metadata
 ```
 
 CI 侧可按包触发检查：在 Actions 里手动运行 `Update Packages`，在 `packages` 输入中填一个或
-多个包名（逗号或空格分隔，配置键与 `packages/` 目录名都可用）。该运行只把选定包的更新回写仓库、
-不推送 AUR；发布仍走 `Push to AUR` 工作流。输入为空的定时运行与手动全量运行行为不变。
+多个包名（逗号或空格分隔，配置键与 `packages/` 目录名都可用）。只填这些包时，只有它们参与更新与提交；
+无论填不填，只要包有更新就照常推送 AUR，与定时运行一致。
 
 服务启动后访问 `http://127.0.0.1:8000/docs` 查看交互式 API 文档。
 
