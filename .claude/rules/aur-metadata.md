@@ -40,14 +40,15 @@ src/aur_metadata/
 - 升 `pyproject.toml` 版本后必须 `uv lock`（CI 的 `--locked` 会校验），版本进入 FastAPI `/docs` 与镜像 tag
 - **校验和计算位置只有一个开关**：`configs/packages.toml` 的包级 `compute_hashes`，`config.yaml` 不设对应项。
   未开启的包不下载安装包体；开启的包每次采集都重新计算并随快照刷新 `hashes`（版本未变也刷新，否则滚动发布的
-  同名文件会让校验和过期）。计算失败不连坐版本采集，缺失的架构由消费方回退下载计算
+  同名文件会让校验和过期）。计算失败不连坐版本采集，缺失的架构由消费方回退下载计算；响应另带
+  `hashes_expected`（由同一开关投影）供消费方区分按设计本地计算与服务端应给未给
 - **新增包按渠道定默认值**：获取渠道是 GitHub Releases 或 PyPI 时写 `compute_hashes = false`
   （上游与 CI 同在境外，下载更快）；其他渠道默认先问用户在哪一侧计算，不自行决定
 
 ## 对外契约
 
 `GET /api/v1/packages`、`GET /api/v1/packages/{name}`、`POST /api/v1/packages/reload`、`refresh`
-的路径、响应字段（`version`/`urls`/`download_urls`/`hashes`）、业务码与字段语义属于对外契约，
+的路径、响应字段（`version`/`urls`/`download_urls`/`hashes`/`hashes_expected`）、业务码与字段语义属于对外契约，
 契约文本在 `docs/api.md`。改这些位置属破坏性变更，须走 specs 并写迁移方式；
 仅改内部结构、日志、采集实现不属于契约变更。
 

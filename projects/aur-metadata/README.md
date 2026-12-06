@@ -12,9 +12,10 @@
 
 ### 校验和计算位置
 
-校验和默认由 `aur-auto-update` 下载安装包后本地计算，本服务默认只采集版本与链接。上游在国内、而 GitHub Actions 在境外下载慢或不稳的包，在 `configs/packages.toml` 的采集定义里声明 `compute_hashes = true`：本服务在采集时下载各架构安装包，一次读取同时算出 `b2`、`sha512`、`sha256`，随快照落库并经 API 的 `hashes` 字段返回；每次采集都重新计算，版本未变也刷新，避免滚动发布覆盖同名文件后校验和过期。
-
-这是唯一开关，`config.yaml` 不设对应配置。计算失败不影响版本采集，只是该架构缺 `hashes`；`aur-auto-update` 取不到自己生效算法的值时会回退下载计算。
+`configs/packages.toml` 的包级 `compute_hashes`（默认 false）是唯一开关，`config.yaml` 不设对应项。
+声明为 true 的包在采集时下载各架构安装包并计算校验和，随快照经 API 的 `hashes` 字段返回；
+未声明的包只采集版本与链接，校验和由 `aur-auto-update` 下载后本地计算。字段语义、新鲜度
+与消费方取数规则见 [docs/api.md](docs/api.md) 的 `hashes` / `hashes_expected`。
 
 ## 技术栈
 

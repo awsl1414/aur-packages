@@ -18,17 +18,16 @@ src/aur_auto_update/
 
 上游解析优先由本仓库 `projects/aur-metadata` 的
 `GET /api/v1/packages/{name}` 接口完成，本工具消费
-`{version, urls, download_urls, hashes}` 结构：`urls` 为原始稳定链接，写入 PKGBUILD
+`{version, urls, download_urls, hashes, hashes_expected}` 结构：`urls` 为原始稳定链接，写入 PKGBUILD
 `source_<arch>=()`（QQ 等鉴权源的签名由 DLAGENTS 在 makepkg 阶段完成）；
 `download_urls` 为服务端实时生成的可直接下载链接（临时签名、会过期），仅供
 本地下载使用，不写入 PKGBUILD；`hashes` 为架构 → 算法 → 校验和，可选字段，
 缺失即按未提供处理。
 
-校验和优先取 metadata 响应中的 `hashes`（由 `aur-metadata` 侧声明 `compute_hashes = true`
-的包在采集时计算）；取不到时，本工具下载安装包后本地计算（优先 `download_urls`，缺失退回
-`urls`）。「取不到」包括：包未开启计算、该架构计算失败，或响应只提供了别的算法。缺失校验和
-不等于跳过校验，回退下载是唯一出路。计算位置由 `projects/aur-metadata/configs/packages.toml`
-的包级配置决定，`config.yaml` 不设对应开关。
+校验和优先取 metadata 响应中的 `hashes`，取不到时本工具下载安装包后本地计算（优先
+`download_urls`，缺失退回 `urls`）。缺失校验和不等于跳过校验，回退下载是唯一出路。
+字段语义、新鲜度与取数规则见 [metadata 的 API 文档](../aur-metadata/docs/api.md) 的
+`hashes` / `hashes_expected`。
 
 **GitHub 回退**：`config.yaml` 中配置了 `github` 段的包，在 metadata 请求失败时改用本地
 GitHub release 解析获取版本与下载链接；`GITHUB_TOKEN` 从环境变量读取。未配置 `github` 的包

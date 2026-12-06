@@ -30,10 +30,9 @@
 获取渠道是 GitHub Releases 或 PyPI 时，显式写 `compute_hashes = false`；其他渠道（国内上游、
 自有 CDN、需鉴权下载等）不要自行决定，先问用户在哪一侧计算，得到答复再写配置。
 
-上游在国内、境外下载慢或不稳的包，在 `[[packages]]` 条目里加 `compute_hashes = true`，改由
-metadata 服务（国内部署）在采集时下载并计算，随 API 返回。这是唯一开关，不要在 `config.yaml`
-另设。开启意味着服务每轮采集都会下载一次安装包（版本未变也下载，以捕捉滚动发布的同名文件覆盖），
-上游文件很大时把采集周期调长。
+上游在国内、境外下载慢或不稳的包声明 `compute_hashes = true`，改由 metadata 服务在采集时
+下载并计算。计算位置只有这一个开关，`config.yaml` 不设对应项；上游文件很大时把采集周期调长。
+字段语义与取数规则见 `projects/aur-metadata/docs/api.md` 的 `hashes` / `hashes_expected`。
 
 ## 第 3 步：配置 updater
 

@@ -70,7 +70,8 @@ HTTP 状态码与 `code` 前三位对齐（404 / 422 / 429 / 502 / 503 / 500）�
 | `version` | `string` | 版本号（含构建号，如 `3.2.29_260528`） |
 | `urls` | `object<string, string>` | 架构 → 原始未签名下载 URL（写入 PKGBUILD 的稳定链接） |
 | `download_urls` | `object<string, string\|null>` | 架构 → 查询时实时生成的可直接下载 URL（QQ 为临时签名链接，会过期）；`null` 表示该架构签名失败；空 dict 表示本响应未提供实时链接（如 refresh 路径），消费方应回退 `urls` 或自行完成鉴权 |
-| `hashes` | `object<string, object<string, string>> \| null` | 可选。架构 → 哈希算法（`b2`/`sha512`/`sha256`）→ 小写十六进制校验和。仅 `packages.toml` 声明 `compute_hashes = true` 的包提供；`null` 或缺少某架构表示未计算，消费方对该架构回退下载计算 |
+| `hashes` | `object<string, object<string, string>> \| null` | 可选。架构 → 哈希算法（`b2`/`sha512`/`sha256`）→ 小写十六进制校验和。仅 `compute_hashes = true` 的包提供；`null` 或缺少某架构表示本轮没有该值，消费方对该架构回退下载计算 |
+| `hashes_expected` | `boolean` | 本服务是否承诺为该包提供校验和；`true` 当且仅当 `packages.toml` 声明 `compute_hashes = true`。消费方用它区分「按设计本地计算」与「服务端应给未给」；字段缺失按 `false` 处理 |
 
 ### `hashes` 的计算与新鲜度
 
@@ -80,6 +81,12 @@ HTTP 状态码与 `code` 前三位对齐（404 / 422 / 429 / 502 / 503 / 500）�
 始终对应当前上游文件。计算失败（下载失败、URL 缺失）只让该架构缺 `hashes`，不影响版本
 采集与响应成功。
 
+### `hashes` 的取用规则
+
+消费方在 `hashes` 中找到该包生效算法、该架构的值就直接采用，不再下载安装包复核；版本前进、
+版本未变、版本降级三条路径一致。`null`、缺少该架构、或该架构只有其他算法时才回退下载计算。
+回退时按 `hashes_expected` 判定性质：为 `true` 表示本服务承诺过校验和却未给出，属异常，
+记 WARNING 指明缺失的架构；为 `false` 或字段缺失属按设计本地计算，不告警。
 
 ---
 
@@ -144,22 +151,25 @@ GET /api/v1/packages/{name}
       "aarch64": "https://qqdl.gtimg.cn/.../QQ_3.2.29_260528_arm64_01.deb?sign=...",
       "loong64": null
     },
-    "hashes": null
+    "hashes_expected": true,
+    "hashes": {
+      "x86_64": {
+        "b2": "<128 位十六进制>",
+        "sha512": "<128 位十六进制>",
+        "sha256": "<64 位十六进制>"
+      },
+      "aarch64": {
+        "b2": "<128 位十六进制>",
+        "sha512": "<128 位十六进制>",
+        "sha256": "<64 位十六进制>"
+      }
+    }
   }
 }
 ```
 
-`compute_hashes = true` 的包，`hashes` 形如：
-
-```json
-"hashes": {
-  "x86_64": {
-    "b2": "<128 位十六进制>",
-    "sha512": "<128 位十六进制>",
-    "sha256": "<64 位十六进制>"
-  }
-}
-```
+未声明 `compute_hashes`（或其值为 false）的包，`hashes` 为 `null`、`hashes_expected` 为 `false`。
+`compute_hashes = true` 的包也可能缺某个架构，表示该架构本轮计算失败。
 
 **错误响应**
 

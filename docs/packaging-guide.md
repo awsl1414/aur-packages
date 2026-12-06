@@ -161,7 +161,7 @@ depends=('libpulse')
 
 Nightly/twilight 等滚动发布版本使用固定 URL（如 `twilight-1` tag），每次上游更新覆盖同一文件。虽然文件名不变，但**每个特定版本的 tarball 内容是固定的**——仍必须固定校验和，不能用 `SKIP`。
 
-这与 VCS 源（`git+https://...`，每次 pull 内容不同）是本质区别。滚动发布源的校验和由自动化工具在版本更新时同步更新：默认在 CI 中下载后本地计算；`compute_hashes = true` 的包由元数据服务计算，版本前进时经 API 返回。
+这与 VCS 源（`git+https://...`，每次 pull 内容不同）是本质区别。滚动发布源的校验和由自动化工具在版本更新时同步更新：默认在 CI 中下载后本地计算；`compute_hashes = true` 的包由元数据服务计算，经 API 返回。
 
 ```bash
 # ✓ 固定校验和（每次版本更新时由工具同步）
