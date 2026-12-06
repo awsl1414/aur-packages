@@ -21,6 +21,23 @@ false 时保持「只采集版本与 URL、由更新工具下载计算」，为 
 - **WHEN** 某包声明 `compute_hashes = true`
 - **THEN** 每次采集下载其各架构安装包并计算校验和，查询响应携带 `hashes`
 
+### Requirement: 期望的计算位置随响应可见
+
+系统 SHALL 在查询响应中提供布尔字段 `hashes_expected`：为 `true` 表示该包声明了
+`compute_hashes = true`，本服务承诺在快照中提供校验和；为 `false` 表示未声明或为 false，校验和
+由消费方下载计算。该字段 MUST 由 `entry.compute_hashes` 直接投影，不得引入第二份配置或开关。
+
+字段语义 MUST 只描述「本服务是否承诺提供校验和」这一包级事实，不得编码计算发生在哪一侧、
+由哪个进程或哪种方式产生；后续实现变化以新增独立字段表达，不改本字段含义。
+
+#### Scenario: 开启计算的包
+- **WHEN** 某包声明 `compute_hashes = true`
+- **THEN** 响应的 `hashes_expected` 为 `true`
+
+#### Scenario: 未开启计算的包
+- **WHEN** 某包未声明 `compute_hashes` 或其值为 false
+- **THEN** 采集不下载安装包体，响应 `hashes` 为 `null`，`hashes_expected` 为 `false`
+
 ### Requirement: 校验和随快照提供全部受支持算法
 
 开启计算的包，系统 SHALL 在一次下载中算出 `b2`、`sha512`、`sha256` 三种校验和，随快照落库，并以
@@ -59,7 +76,8 @@ false 时保持「只采集版本与 URL、由更新工具下载计算」，为 
 
 #### Scenario: 全部架构都无法计算
 - **WHEN** 版本与 URL 采集成功，但所有架构的安装包都下载失败
-- **THEN** 采集成功，`hashes` 为 `null` 或缺少全部架构，更新工具回退本地下载并按其失败语义处理
+- **THEN** 采集成功，`hashes` 为 `null` 或缺少全部架构，`hashes_expected` 仍为 `true`；
+  更新工具回退本地下载，并把该回退记为异常（见 `checksum-algorithm`）
 
 ### Requirement: 查询接口不触发计算
 

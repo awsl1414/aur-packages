@@ -6,6 +6,8 @@
       `packages` 表新增同名列，seeder 按定义字段 upsert
 - [x] 1.2 schema 与 ORM：`package_versions` 新增 `hashes`（JSON，可空）；`v_latest_versions` 带出该列
 - [x] 1.3 `PackageInfo` 新增可选 `hashes: dict[str, dict[str, str]] | None = None`；查询接口带出快照值
+- [ ] 1.4 `PackageInfo` 新增 `hashes_expected: bool`，由 `entry.compute_hashes` 投影；
+      `docs/api.md` 补字段说明与示例（只描述「本服务是否承诺提供校验和」，不写 server/client）
 
 ## 2. 服务端计算
 
@@ -13,12 +15,20 @@
 - [x] 2.2 计算失败按架构降级（记日志、不落 failed 行）；版本未变时同样重算并随快照刷新 `hashes`
 - [x] 2.3 客户端取用：`ParsedPackage` 新增 `hashes`；`_get_checksums` 先取生效算法、只为缺失架构下载；
       GitHub 回退不携带 `hashes`
+- [ ] 2.4 删除 `skip_server_hashes` 参数及其两处调用（版本未变、版本降级），三条版本路径统一
+      「有值即用」；版本降级不再下载，直接以快照值判定上游文件是否变化
+- [ ] 2.5 `ParsedPackage` 解析 `hashes_expected`（缺省 `false`）；当其为 `true` 且需要回退下载时，
+      记 WARNING 指明缺失架构，`false` 不告警
 
 ## 3. 测试
 
 - [x] 3.1 metadata：开启/未开启两路径的采集落库、三算法一致、版本未变刷新、单架构失败降级、查询响应形状
 - [x] 3.2 auto-update：生效算法命中时不下载、缺失时回退、部分架构混合，PKGBUILD 文本断言
 - [x] 3.3 离线夹具：`FakeFetcher.fetch_hashes` 按 URL 供值并计数，不触网
+- [ ] 3.4 三条版本路径命中服务端值均不下载：版本未变时哈希一致不改写、哈希不同自增 `pkgrel`；
+      版本降级只验证不改写
+- [ ] 3.5 `hashes_expected=true` 回退记 WARNING、`false` 与字段缺失不告警；metadata 侧断言
+      响应 `hashes_expected` 与 `compute_hashes` 一致
 
 ## 4. 文档与验证
 
@@ -48,3 +58,12 @@
     **当前**文件，而 `hashes` 是上一轮采集快照，上游在采集后被覆盖时看不出来。
   - 补测试：传输编码（identity / 服务端强制 gzip）、重试时重建哈希对象、开关关闭后隐藏残留 hashes、
     resolve 抛异常按架构降级、`verify_only` 三种组合、`skip_server_hashes` 强制下载。
+  - **2026-12-07 产品逻辑纠正（推翻上一条）：** 删除 `skip_server_hashes`，三条版本路径统一
+    「有值即用、无值下载」；新增响应字段 `hashes_expected`（布尔，非 server/client 枚举）供客户端
+    区分「按设计本地计算」与「服务端应给未给」，后者回退时记 WARNING。理由：快照 hash 与同快照
+    version/urls 绑定且每轮重算，采用它与同轮下载结果在判定上等价；强制下载会让境外 CI 白白承担
+    本可避免的下载，并把签名链接过期这类服务端故障伪装成下载失败。代价（滚动覆盖发现延迟）记入
+    design 的 Risks。`skip_server_hashes` 相关测试同步改为「命中即不下载」。
+  - **文档优先：** 实施第一步先改 `docs/api.md` 的 `hashes`/`hashes_expected` 段，并把
+    `docs/troubleshooting.md`、`docs/adding-a-package.md`、两个 README 里重复的「版本未变仍下载」
+    说明合并为单一权威段落，其余改为指针，再动代码。
