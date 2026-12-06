@@ -93,8 +93,14 @@ jobs:
   commit:
     name: Commit .SRCINFO
     needs: [setup, generate-srcinfo]
-    if: needs.setup.outputs.count != '0'
+    if: >-
+      !cancelled()
+      && needs.setup.result == 'success'
+      && needs.setup.outputs.count != '0'
+      && (needs.generate-srcinfo.result == 'success' || needs.generate-srcinfo.result == 'failure')
     runs-on: ubuntu-latest
+    outputs:
+      ready_packages: ${{ steps.collect.outputs.packages }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -104,15 +110,36 @@ jobs:
         with:
           pattern: srcinfo-*
           merge-multiple: true
-          path: packages/
+          path: ${{ runner.temp }}/srcinfos
+
+      - name: Stage packages with valid .SRCINFO
+        id: collect
+        run: |
+          mkdir -p "${RUNNER_TEMP}/srcinfos"
+          READY=()
+          for pkg_dir in "${RUNNER_TEMP}/srcinfos"/*/; do
+            [ -d "$pkg_dir" ] || continue
+            pkg=$(basename "$pkg_dir")
+            [ -f "${pkg_dir}/.SRCINFO" ] || continue
+            cp "${pkg_dir}/.SRCINFO" "packages/${pkg}/.SRCINFO"
+            git add "packages/${pkg}/.SRCINFO"
+            READY+=("$pkg")
+          done
+
+          if [ ${#READY[@]} -eq 0 ]; then
+            echo "packages=[]" >> "$GITHUB_OUTPUT"
+            echo "No packages passed .SRCINFO generation, skipping commit and push"
+          else
+            packages=$(printf '%s\n' "${READY[@]}" | jq -R . | jq -s -c .)
+            echo "packages=$packages" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Commit and push
+        if: steps.collect.outputs.packages != '[]'
         run: |
           git config user.name "${{ env.GIT_AUTHOR_NAME }}"
           git config user.email "${{ env.GIT_AUTHOR_EMAIL }}"
           git config core.hooksPath .githooks
-
-          git add packages/
 
           if git diff --cached --quiet; then
             echo "No changes to commit"
@@ -130,9 +157,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        package: ${{ fromJson(needs.setup.outputs.packages) }}
+        package: ${{ fromJson(needs.commit.outputs.ready_packages) }}
       fail-fast: false
-    if: needs.setup.outputs.count != '0'
+    if: ${{ !cancelled() && needs.commit.result == 'success' && needs.commit.outputs.ready_packages != '[]' }}
 
     steps:
       - name: Checkout repository
@@ -169,3 +196,28 @@ jobs:
           ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           commit_message: Automatic update from GitHub Actions
           ssh_keyscan_types: rsa,ecdsa,ed25519
+
+  finalize:
+    name: Report workflow status
+    needs: [setup, generate-srcinfo, commit, push-to-aur]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for any job failure
+        run: |
+          failed=false
+          for pair in \
+            "setup:${{ needs.setup.result }}" \
+            "generate-srcinfo:${{ needs.generate-srcinfo.result }}" \
+            "commit:${{ needs.commit.result }}" \
+            "push-to-aur:${{ needs.push-to-aur.result }}"; do
+            job="${pair%%:*}"
+            res="${pair#*:}"
+            if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
+              failed=true
+              echo "::error::作业 ${job} 状态异常: ${res}"
+            fi
+          done
+          if [ "$failed" = "true" ]; then
+            exit 1
+          fi

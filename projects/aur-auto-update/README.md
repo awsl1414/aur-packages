@@ -47,6 +47,31 @@ uv run --package aur-auto-update aur-auto-update --list        # 列出所有可
 `--config` 可指定配置文件路径（默认 `config.yaml`，相对当前目录）；配置内的
 相对路径（`pkgbuild`、`downloads/`）以配置文件所在目录为基准解析。
 
+## 失败语义
+
+各包的更新相互独立：某个包取不到版本、下载失败或 PKGBUILD 缺失，只影响该包，
+其余包照常完成。失败包的 PKGBUILD 不会被改写。
+
+- **退出码**：全部成功为 `0`；有包失败，或 `-p` 指定了不在 `config.yaml` 中的包名，
+  则为 `1`，即使其余包已经成功
+- **失败汇总**：运行结束时列出每个失败包与原因，并按 `notifications` 配置投递一条告警
+- **`--summary-file <path>`**：把本轮结果写成下面的 JSON，不改变退出码
+
+```json
+{
+  "total": 3,
+  "succeeded": ["solomd", "rustmusic"],
+  "invalid": [],
+  "failures": {"qingjian-fcitx5-bin": "无法获取版本信息（metadata API 与 GitHub 回退均失败）"}
+}
+```
+
+`total` 只统计实际进入更新流程的包，被配置禁用或缺 PKGBUILD 的不计入；进入流程的包
+要么在 `succeeded`、要么在 `failures`。`invalid` 是请求了但不在配置中的包名。
+
+汇总文件只在更新流程完整跑完后生成：依赖同步、配置解析失败或进程崩溃时不会有该文件。
+定时更新工作流据此区分两种情况：文件存在则按 `failures` 逐包隔离，文件缺失则整体中止。
+
 ## 前置依赖
 
 - Python >= 3.13

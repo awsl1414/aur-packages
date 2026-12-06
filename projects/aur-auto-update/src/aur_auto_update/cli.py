@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import json
 import logging
 import sys
 from pathlib import Path
@@ -48,8 +49,25 @@ def _format_failure_alert(summary: UpdateSummary) -> str:
     for name in summary.invalid:
         lines.append(f"{name}: 不在 config.yaml 的包配置中")
     if not lines:
-        return f"{summary.total - summary.success} 个包更新失败（原因见日志）"
+        return f"{summary.total - len(summary.succeeded)} 个包更新失败（原因见日志）"
     return "\n".join(lines)
+
+
+def _write_summary(summary_path: Path, summary: UpdateSummary) -> None:
+    """写出结构化汇总。文件只在更新流程完整跑完后生成：CI 以「文件是否存在」区分
+    『部分包失败』（存在，按 ``failures`` 逐包隔离）与『进程崩溃』（缺失，整体中止）。
+    """
+    payload = {
+        "total": summary.total,
+        "succeeded": summary.succeeded,
+        "invalid": summary.invalid,
+        "failures": summary.failures,
+    }
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
 
 
 async def _dispatch(args: argparse.Namespace) -> int:
@@ -67,6 +85,9 @@ async def _dispatch(args: argparse.Namespace) -> int:
             summary = await updater.update_packages(args.package)
         else:
             summary = await updater.update_all_packages()
+
+        if args.summary_file is not None:
+            _write_summary(args.summary_file, summary)
 
         if summary.failed:
             await _notify_failure(updater, summary)
@@ -93,6 +114,12 @@ def main() -> int:
         "--package", "-p", nargs="+", metavar="NAME", help="更新指定的包（可指定多个）"
     )
     parser.add_argument("--list", "-l", action="store_true", help="列出所有可用的包")
+    parser.add_argument(
+        "--summary-file",
+        type=Path,
+        default=None,
+        help="将本轮更新汇总写入 JSON 文件；更新流程未跑完（如进程崩溃）时不生成",
+    )
 
     args = parser.parse_args()
 

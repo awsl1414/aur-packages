@@ -234,3 +234,17 @@ Wayland 原生窗口不在 X 列表里，验证时用 `--ozone-platform=x11` 强
 `AUR_NOTIFY_CHANNELS`（JSON 渠道列表）与 `AUR_NOTIFY_BARK_DEVICE_KEY` 等凭证变量。
 Secrets 未设置时沿用仓库内默认关闭的 `config.yaml`，失败日志会出现
 `跳过失败告警：配置未启用告警`。变量含义与占位写法见 `projects/aur-notify/README.md`。
+
+### 定时更新因单个包失败而显示失败
+
+单个包失败（上游 release 404、下载超时、取不到版本）不会阻断其余包：`Detect updates` 作业
+保持成功并给失败包打 `::warning::`，其余有改动的包照常生成 `.SRCINFO`、提交并推送 AUR。
+最后的 `Report workflow status` 作业把失败包逐条列为 `::error::`，整个运行因此显示为失败。
+
+- **看是哪些包、为什么**：`Report workflow status` 的注解，或 `Detect updates` 日志末尾的
+  「以下包更新失败」；配置了告警渠道时还会收到一条汇总告警
+- **失败包本轮不会推送**：包括 AUR 上尚不存在的新包。它的 PKGBUILD 保持原样，下一轮自动
+  重试，上游恢复后会自行跟上
+- **`Detect updates` 作业本身失败才是整体异常**：依赖同步、配置解析、`aria2c` 缺失或进程
+  崩溃导致没有产出汇总文件，此时不会有任何包被推送，按该作业的日志处理
+- 手动 `Push to AUR` 工作流同理：`.SRCINFO` 生成失败的包被跳过，其余包照常推送，运行显示为失败

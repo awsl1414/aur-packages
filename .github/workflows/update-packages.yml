@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       changed_packages: ${{ steps.detect.outputs.packages }}
+      failures: ${{ steps.run_update.outputs.failures }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -43,6 +44,7 @@ jobs:
             projects/*/pyproject.toml
 
       - name: Sync dependencies and update packages
+        id: run_update
         env:
           # GitHub 来源包在 metadata 不可用时回退到 api.github.com；
           # 匿名仅 60 次/时，三个包同时回退就可能耗尽，注入 token 提到 5000 次/时
@@ -56,21 +58,61 @@ jobs:
           AUR_NOTIFY_BARK_DEVICE_KEY: ${{ secrets.AUR_NOTIFY_BARK_DEVICE_KEY }}
         run: |
           uv sync --package aur-auto-update
-          uv run --package aur-auto-update aur-auto-update
+          summary_file="${RUNNER_TEMP}/update-summary.json"
+          set +e
+          uv run --package aur-auto-update aur-auto-update --summary-file "$summary_file"
+          rc=$?
+          set -e
+
+          # 未产出汇总文件说明发生致命错误（依赖同步、配置解析、aria2c 缺失或进程崩溃），
+          # 必须立即终止后续探测与推送。
+          if [ ! -f "$summary_file" ]; then
+            echo "::error::aur-auto-update 未产出汇总文件（exit code=${rc}），中止更新流程"
+            exit "${rc:-1}"
+          fi
+
+          invalid_count=$(jq '.invalid | length' "$summary_file")
+          if [ "$invalid_count" -gt 0 ]; then
+            echo "::error::aur-auto-update 报告了不在 config.yaml 中的包名，中止更新流程"
+            exit 1
+          fi
+
+          # 失败明细原样交给状态汇总作业，由它让整个运行显示为失败
+          printf 'failures=%s\n' "$(jq -c '.failures' "$summary_file")" >> "$GITHUB_OUTPUT"
+          # 工作流命令按行解析，失败原因里的换行会让注解只剩第一行
+          jq -r '.failures | to_entries[] | "::warning::包 \(.key) 更新失败（已隔离，不阻断其余包）: \(.value | gsub("[\\r\\n]+"; " "))"' "$summary_file"
 
       # 两类包需要推送 AUR：
       # 1) updater 改了 PKGBUILD（版本或校验和变化）
       # 2) AUR 上还不存在该包——新加入仓库的包没有版本变化，git diff 抓不到，
       #    必须查 AUR 才能识别；漏判会让新包一直停留在本地仓库
+      # 本轮更新失败的包不推送。失败包的 PKGBUILD 不会被改写，受影响的只有第 2 类：
+      # 新包首次更新就失败时上游源很可能已失效，推上去的是装不了的包
       # AUR 查询失败即终止：查询故障无法区分「包存在」与「不存在」，继续跑会
       # 要么漏推、要么误推，两种都掩盖真实问题
       - name: Detect packages to push
         id: detect
         run: |
+          summary_file="${RUNNER_TEMP}/update-summary.json"
+          failed_dirs=$(uv run --no-sync --package aur-auto-update python -c "
+          import json, sys
+          from pathlib import Path
+          from aur_auto_update.config import ConfigLoader
+          cfg = ConfigLoader.load_from_yaml('config.yaml')
+          summary = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
+          for name in summary['failures']:
+              if name in cfg.packages:
+                  print(Path(cfg.packages[name].pkgbuild).parent.name)
+          " "$summary_file")
+
           CHANGED=()
           for pkg_path in packages/*/; do
             [ -d "$pkg_path" ] || continue
             pkg_name=$(basename "$pkg_path")
+            if printf '%s\n' "$failed_dirs" | grep -qxF "$pkg_name"; then
+              echo "  跳过 $pkg_name —— 本轮更新失败，已隔离"
+              continue
+            fi
             reason=""
             if ! git diff --quiet -- "$pkg_path/PKGBUILD"; then
               reason="PKGBUILD 已更新"
@@ -148,8 +190,15 @@ jobs:
   commit:
     name: Commit and push
     needs: [update, generate-srcinfo]
-    if: needs.update.outputs.changed_packages != '[]'
+    # 只要有包在 generate-srcinfo 中成功产出 srcinfo-* artifact，就不被其他失败矩阵阻断
+    if: >-
+      !cancelled()
+      && needs.update.result == 'success'
+      && needs.update.outputs.changed_packages != '[]'
+      && (needs.generate-srcinfo.result == 'success' || needs.generate-srcinfo.result == 'failure')
     runs-on: ubuntu-latest
+    outputs:
+      ready_packages: ${{ steps.collect.outputs.packages }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -158,22 +207,46 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: pkgbuilds
-          path: packages/
+          path: ${{ runner.temp }}/pkgbuilds
 
       - name: Download .SRCINFO files
         uses: actions/download-artifact@v8
         with:
           pattern: srcinfo-*
           merge-multiple: true
-          path: packages/
+          path: ${{ runner.temp }}/srcinfos
+
+      - name: Stage packages with valid .SRCINFO
+        id: collect
+        run: |
+          mkdir -p "${RUNNER_TEMP}/srcinfos"
+          READY=()
+          for pkg_dir in "${RUNNER_TEMP}/srcinfos"/*/; do
+            [ -d "$pkg_dir" ] || continue
+            pkg=$(basename "$pkg_dir")
+            [ -f "${pkg_dir}/.SRCINFO" ] || continue
+            # .SRCINFO 由更新后的 PKGBUILD 生成，两者必须成对提交；缺任何一方都让步骤失败
+            cp "${RUNNER_TEMP}/pkgbuilds/${pkg}/PKGBUILD" "packages/${pkg}/PKGBUILD"
+            cp "${pkg_dir}/.SRCINFO" "packages/${pkg}/.SRCINFO"
+            git add "packages/${pkg}"
+            READY+=("$pkg")
+          done
+
+          if [ ${#READY[@]} -eq 0 ]; then
+            echo "packages=[]" >> "$GITHUB_OUTPUT"
+            echo "没有通过 .SRCINFO 生成的包，跳过提交与推送"
+          else
+            packages=$(printf '%s\n' "${READY[@]}" | jq -R . | jq -s -c .)
+            echo "packages=$packages" >> "$GITHUB_OUTPUT"
+            echo "已就绪待推送包: $packages"
+          fi
 
       - name: Commit and push
+        if: steps.collect.outputs.packages != '[]'
         run: |
           git config user.name "${{ env.GIT_AUTHOR_NAME }}"
           git config user.email "${{ env.GIT_AUTHOR_EMAIL }}"
           git config core.hooksPath .githooks
-
-          git add packages/
 
           # 仅「AUR 上尚不存在」的包不会产生任何文件改动（PKGBUILD 与
           # .SRCINFO 都已是仓库中的现状），此时无内容可提交，直接跳过——
@@ -183,8 +256,7 @@ jobs:
             exit 0
           fi
 
-          changed='${{ needs.update.outputs.changed_packages }}'
-          count=$(echo "$changed" | jq 'length')
+          count=$(echo '${{ steps.collect.outputs.packages }}' | jq 'length')
           git commit -m "chore: update AUR packages" \
                      -m "Updated ${count} package(s)" \
                      -m "Co-Authored-By: github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
@@ -194,11 +266,11 @@ jobs:
   push-to-aur:
     name: Push ${{ matrix.package }} to AUR
     needs: [update, commit]
-    if: needs.update.outputs.changed_packages != '[]'
+    if: ${{ !cancelled() && needs.commit.result == 'success' && needs.commit.outputs.ready_packages != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        package: ${{ fromJson(needs.update.outputs.changed_packages) }}
+        package: ${{ fromJson(needs.commit.outputs.ready_packages) }}
       fail-fast: false
     steps:
       - name: Checkout repository
@@ -235,3 +307,40 @@ jobs:
           ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           commit_message: Automatic update from GitHub Actions
           ssh_keyscan_types: rsa,ecdsa,ed25519
+
+  finalize:
+    name: Report workflow status
+    needs: [update, generate-srcinfo, commit, push-to-aur]
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      FAILURES_JSON: ${{ needs.update.outputs.failures }}
+    steps:
+      - name: Check for any package or job failure
+        run: |
+          failed=false
+
+          # 更新作业没有输出（在写出明细前就失败）时变量为空，按无失败包处理，
+          # 该作业自身的失败由下面的作业状态检查报告
+          if [ -n "${FAILURES_JSON}" ] && [ "${FAILURES_JSON}" != "{}" ]; then
+            failed=true
+            # 工作流命令按行解析，失败原因里的换行会让注解只剩第一行
+            echo "$FAILURES_JSON" | jq -r 'to_entries[] | "::error::包 \(.key) 更新失败: \(.value | gsub("[\\r\\n]+"; " "))"'
+          fi
+
+          for pair in \
+            "update:${{ needs.update.result }}" \
+            "generate-srcinfo:${{ needs.generate-srcinfo.result }}" \
+            "commit:${{ needs.commit.result }}" \
+            "push-to-aur:${{ needs.push-to-aur.result }}"; do
+            job="${pair%%:*}"
+            res="${pair#*:}"
+            if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
+              failed=true
+              echo "::error::作业 ${job} 状态异常: ${res}"
+            fi
+          done
+
+          if [ "$failed" = "true" ]; then
+            exit 1
+          fi

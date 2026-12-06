@@ -46,14 +46,15 @@ class _RunState:
 
 @dataclass(frozen=True)
 class UpdateSummary:
-    """一轮更新的结果汇总，供 CLI 决定退出码。
+    """一轮更新的结果汇总，供 CLI 决定退出码与写出结构化摘要。
 
     ``total`` 仅统计实际进入更新流程的包；被配置禁用或缺 PKGBUILD 属预期跳过，
-    不计入。``invalid`` 为请求了但不在配置中的包名，属调用错误。
+    不计入。``invalid`` 为请求了但不在配置中的包名，属调用错误。进入流程的包
+    要么在 ``succeeded``、要么在 ``failures``，两者互斥且并集等于 ``total``。
     """
 
-    success: int
     total: int
+    succeeded: list[str] = field(default_factory=list)
     invalid: list[str] = field(default_factory=list)
     # 失败包 → 原因。告警据此给出可操作的内容；成功路径不写。
     failures: dict[str, str] = field(default_factory=dict)
@@ -61,7 +62,7 @@ class UpdateSummary:
     @property
     def failed(self) -> bool:
         """是否应视为失败：存在无效包名，或有进入流程的包未更新成功"""
-        return bool(self.invalid) or self.success < self.total
+        return bool(self.invalid) or len(self.succeeded) < self.total
 
 
 class PackageUpdater:
@@ -642,11 +643,13 @@ class PackageUpdater:
 
         if not valid_packages:
             logger.info("\n没有可更新的包")
-            return UpdateSummary(0, 0)
+            return UpdateSummary(0)
 
         state = _RunState()
-        success_count, total_count = await self._run_updates(valid_packages, state)
-        return UpdateSummary(success_count, total_count, failures=state.failures)
+        succeeded, total_count = await self._run_updates(valid_packages, state)
+        return UpdateSummary(
+            total_count, succeeded=succeeded, failures=state.failures
+        )
 
     def _is_package_updatable(
         self, package_name: str, package_config: PackageConfig
@@ -673,8 +676,8 @@ class PackageUpdater:
         self,
         valid_packages: dict[str, PackageConfig],
         state: _RunState | None = None,
-    ) -> tuple[int, int]:
-        """并行更新 valid_packages 中的包，返回 (成功数, 总数)。
+    ) -> tuple[list[str], int]:
+        """并行更新 valid_packages 中的包，返回 (成功包名列表, 总数)。
 
         ``update_package`` 内部已捕获 ``Exception`` 并转 ``False``，能逃逸到
         TaskGroup 的只剩取消等 ``BaseException``——由其保证取消语义正确传播并
@@ -682,8 +685,8 @@ class PackageUpdater:
         """
         run_state = state if state is not None else _RunState()
         async with asyncio.TaskGroup() as tg:
-            tasks: list[asyncio.Task[bool]] = [
-                tg.create_task(
+            tasks: dict[str, asyncio.Task[bool]] = {
+                name: tg.create_task(
                     self.update_package(
                         name,
                         config,
@@ -691,11 +694,15 @@ class PackageUpdater:
                     )
                 )
                 for name, config in valid_packages.items()
-            ]
-        success_count = sum(1 for task in tasks if task.result() is True)
+            }
+        succeeded = [name for name, task in tasks.items() if task.result() is True]
         logger.info("")
-        logger.info("更新完成: %d/%d 个包更新成功", success_count, len(tasks))
-        return success_count, len(tasks)
+        logger.info("更新完成: %d/%d 个包更新成功", len(succeeded), len(tasks))
+        if run_state.failures:
+            logger.warning("以下包更新失败（其余包已独立处理）:")
+            for pkg_name, reason in sorted(run_state.failures.items()):
+                logger.warning("  - %s: %s", pkg_name, reason)
+        return succeeded, len(tasks)
 
     async def update_packages(self, package_names: list[str]) -> UpdateSummary:
         """
@@ -705,7 +712,7 @@ class PackageUpdater:
             package_names: 包名列表
         """
         if not package_names:
-            return UpdateSummary(0, 0)
+            return UpdateSummary(0)
 
         # 验证和过滤包
         valid_packages: dict[str, PackageConfig] = {}
@@ -735,15 +742,18 @@ class PackageUpdater:
             logger.info("  跳过: %s", reason)
 
         if not valid_packages:
-            return UpdateSummary(0, 0, invalid_packages)
+            return UpdateSummary(0, invalid=invalid_packages)
 
         # 并行更新包
         logger.info("开始更新 %d 个包...", len(valid_packages))
 
         state = _RunState()
-        success_count, total_count = await self._run_updates(valid_packages, state)
+        succeeded, total_count = await self._run_updates(valid_packages, state)
         return UpdateSummary(
-            success_count, total_count, invalid_packages, failures=state.failures
+            total_count,
+            succeeded=succeeded,
+            invalid=invalid_packages,
+            failures=state.failures,
         )
 
     def list_available_packages(self) -> None:

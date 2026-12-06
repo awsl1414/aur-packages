@@ -337,3 +337,78 @@ def test_expected_checksum_matches_production_hash_path(tmp_path: Path) -> None:
     dest = tmp_path / "payload.bin"
     dest.write_bytes(b"release-bytes")
     assert calculate_file_hash(dest, "b2") == _FakeDownloader().expected_checksum()
+
+
+# ── 部分包失败隔离：不阻断其他包更新，汇总准确记录成败 ──────────────────────────
+
+
+async def test_partial_failure_does_not_block_other_packages(tmp_path: Path) -> None:
+    """一个包 metadata 失败，另一包照常完成 PKGBUILD 改写；summary 准确记录成败。"""
+    pkg_good = tmp_path / "packages" / "solomd" / "PKGBUILD"
+    pkg_bad = tmp_path / "packages" / "qingjian" / "PKGBUILD"
+    pkg_good.parent.mkdir(parents=True)
+    pkg_bad.parent.mkdir(parents=True)
+    pkg_good.write_text(_SOLOMD_PKGBUILD, encoding="utf-8")
+    pkg_bad.write_text(_QINGJIAN_PKGBUILD, encoding="utf-8")
+
+    responses = {
+        "https://metadata.test/api/v1/packages/solomd": _metadata_body(
+            "5.5.0",
+            {
+                "x86_64": "https://example.invalid/solomd_5.5.0_amd64.deb",
+                "aarch64": "https://example.invalid/solomd_5.5.0_arm64.deb",
+            },
+        ),
+        "https://metadata.test/api/v1/packages/qingjian": None,
+    }
+
+    class _PerUrlFetcher:
+        async def fetch_text(
+            self, url: str, headers: dict[str, str] | None = None
+        ) -> str | None:
+            return responses.get(url)
+
+    updater = object.__new__(PackageUpdater)
+    updater.pkgbuild_root = tmp_path
+    downloader = _FakeDownloader()
+    updater.downloader = downloader.as_downloader()
+    fetcher = cast(Fetcher, _PerUrlFetcher())
+    updater.fetcher = fetcher
+    updater.version_provider = PackageVersionProvider(
+        fetcher,
+        ApiParser(),
+        cast(GithubReleaseService, _FakeGithub()),
+    )
+    updater.config = cast(
+        ConfigLoader,
+        SimpleNamespace(
+            settings=SimpleNamespace(
+                api=SimpleNamespace(base_url="https://metadata.test/api/v1/packages"),
+                hash_algorithm="b2",
+            ),
+            packages={
+                "solomd": PackageConfig(
+                    name="solomd",
+                    pkgbuild="packages/solomd/PKGBUILD",
+                    arch=["x86_64", "aarch64"],
+                    update_source_url=True,
+                ),
+                "qingjian-fcitx5-bin": PackageConfig(
+                    name="qingjian",
+                    pkgbuild="packages/qingjian/PKGBUILD",
+                    arch=["x86_64"],
+                    update_source_url=True,
+                ),
+            },
+        ),
+    )
+
+    summary = await updater.update_all_packages()
+
+    assert summary.total == 2
+    assert summary.succeeded == ["solomd"]
+    assert list(summary.failures) == ["qingjian-fcitx5-bin"]
+    assert summary.failed is True
+    # 成功包的 PKGBUILD 已写入新版本；失败包的 PKGBUILD 原样未动
+    assert "pkgver=5.5.0" in pkg_good.read_text(encoding="utf-8")
+    assert pkg_bad.read_text(encoding="utf-8") == _QINGJIAN_PKGBUILD

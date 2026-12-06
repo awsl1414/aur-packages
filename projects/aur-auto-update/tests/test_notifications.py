@@ -1,6 +1,7 @@
 """更新工具的失败告警接入：失败汇总与投递。"""
 
 import logging
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -55,8 +56,8 @@ def test_notifications_channels_parsed(tmp_path: Path) -> None:
 
 def test_format_failure_alert_lists_packages() -> None:
     summary = UpdateSummary(
-        success=1,
         total=3,
+        succeeded=["solomd"],
         invalid=["ghost"],
         failures={"trae": "无法获取版本信息", "z-code": "下载失败"},
     )
@@ -137,7 +138,7 @@ async def test_notify_failure_swallows_notifier_errors(
         monkeypatch.setattr(
             "aur_auto_update.cli.build_notifier", lambda _settings: BoomNotifier()
         )
-        summary = UpdateSummary(success=0, total=1, failures={"p": "boom"})
+        summary = UpdateSummary(total=1, failures={"p": "boom"})
         # 不抛异常即通过
         await _notify_failure(updater, summary)
     finally:
@@ -165,7 +166,7 @@ async def test_notify_failure_noop_without_channels(
     try:
         with caplog.at_level(logging.INFO, logger="aur_auto_update.cli"):
             await _notify_failure(
-                updater, UpdateSummary(success=0, total=1, failures={"p": "x"})
+                updater, UpdateSummary(total=1, failures={"p": "x"})
             )
     finally:
         await updater.close()
@@ -195,7 +196,7 @@ async def test_notify_failure_logs_misconfigured_channels(
     try:
         with caplog.at_level(logging.INFO, logger="aur_auto_update.cli"):
             await _notify_failure(
-                updater, UpdateSummary(success=0, total=1, failures={"p": "x"})
+                updater, UpdateSummary(total=1, failures={"p": "x"})
             )
     finally:
         await updater.close()
@@ -203,3 +204,81 @@ async def test_notify_failure_logs_misconfigured_channels(
     [(reason, level)] = _skip_reasons(caplog)
     assert "均不可用" in reason
     assert level == logging.WARNING
+
+
+async def _dispatch_with_summary_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    update_all: Callable[[PackageUpdater], Awaitable[UpdateSummary]],
+) -> tuple[int, Path]:
+    import argparse
+
+    from aur_auto_update.cli import _dispatch
+
+    config_path = _write_config(tmp_path)
+    summary_path = tmp_path / "out" / "summary.json"
+    monkeypatch.setattr(PackageUpdater, "update_all_packages", update_all)
+    monkeypatch.delenv("AUR_NOTIFY_ENABLED", raising=False)
+    monkeypatch.delenv("AUR_NOTIFY_CHANNELS", raising=False)
+    args = argparse.Namespace(
+        config=config_path, list=False, package=None, summary_file=summary_path
+    )
+    return await _dispatch(args), summary_path
+
+
+@pytest.mark.parametrize(
+    ("summary", "expected_code"),
+    [
+        pytest.param(
+            UpdateSummary(
+                total=3,
+                succeeded=["solomd", "rustmusic"],
+                failures={"qingjian-fcitx5-bin": "无法获取版本信息"},
+            ),
+            1,
+            id="partial-failure",
+        ),
+        pytest.param(
+            UpdateSummary(total=2, succeeded=["solomd", "rustmusic"]),
+            0,
+            id="all-succeeded",
+        ),
+    ],
+)
+async def test_cli_writes_summary_file_without_changing_exit_code(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    summary: UpdateSummary,
+    expected_code: int,
+) -> None:
+    """--summary-file 只增加输出，退出码仍只由更新结果决定"""
+    import json
+
+    async def _fake_update_all(_self: PackageUpdater) -> UpdateSummary:
+        return summary
+
+    code, summary_path = await _dispatch_with_summary_file(
+        tmp_path, monkeypatch, _fake_update_all
+    )
+
+    assert code == expected_code
+    assert json.loads(summary_path.read_text(encoding="utf-8")) == {
+        "total": summary.total,
+        "succeeded": summary.succeeded,
+        "invalid": summary.invalid,
+        "failures": summary.failures,
+    }
+
+
+async def test_summary_file_absent_when_update_crashes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CI 以『汇总文件缺失』判定进程崩溃，更新中途抛错时不得留下该文件"""
+    async def _crash(_self: PackageUpdater) -> UpdateSummary:
+        raise RuntimeError("metadata down")
+
+    with pytest.raises(RuntimeError, match="metadata down"):
+        await _dispatch_with_summary_file(tmp_path, monkeypatch, _crash)
+
+    assert not (tmp_path / "out" / "summary.json").exists()
