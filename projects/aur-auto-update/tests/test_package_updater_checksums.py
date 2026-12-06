@@ -102,7 +102,7 @@ async def test_get_checksums_falls_back_to_urls(tmp_path: Path) -> None:
 
 
 async def test_get_checksums_no_url_skips_arch(tmp_path: Path) -> None:
-    """urls 与 download_urls 均无该架构 → 不下载，返回部分校验和与失败标记"""
+    """urls 与 download_urls 均无该架构 → 不下载，返回空校验和与失败标记"""
     fake = _FakeDownloader()
     updater = _updater(tmp_path, fake)
     checksums, success = await updater._get_checksums(
@@ -248,15 +248,22 @@ async def test_get_checksums_server_other_algorithm_falls_back(
     assert checksums["x86_64"] != "server-sha256"
 
 
+@pytest.mark.parametrize(
+    "urls",
+    [
+        {"x86_64": "https://raw/x.deb", "aarch64": "https://raw/a.deb"},
+        {},
+    ],
+)
 async def test_get_checksums_all_arch_server_values_skips_download(
-    tmp_path: Path,
+    tmp_path: Path, urls: dict[str, str]
 ) -> None:
-    """全部架构都有服务端值且无任何 URL 时必须成功，而非判为「无下载 URL」"""
+    """全部架构都有服务端值：无架构需要下载，无论有无 URL 都必须成功"""
     fake = _FakeDownloader()
     updater = _updater(tmp_path, fake)
     checksums, success = await updater._get_checksums(
         _parsed(
-            urls={"x86_64": "https://raw/x.deb", "aarch64": "https://raw/a.deb"},
+            urls=urls,
             hashes={
                 "x86_64": {"b2": "b2x"},
                 "aarch64": {"b2": "b2a"},

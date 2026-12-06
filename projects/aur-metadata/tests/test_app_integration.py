@@ -79,3 +79,18 @@ def test_openapi_version_from_package_metadata(tmp_path: Path) -> None:
     """OpenAPI 版本取自包元数据（pyproject 单一来源），非硬编码"""
     app = create_app(_config(tmp_path), [])
     assert app.version == version("aur-metadata")
+
+
+def test_openapi_exposes_hashes_contract(tmp_path: Path) -> None:
+    """``hashes`` 与 ``hashes_expected`` 出现在发布契约里
+
+    查询路由的 ``response_model`` 决定客户端实际能看到的字段：只在
+    ``PackageInfo`` 上定义字段、忘了给路由声明 response_model，会在 FastAPI
+    序列化时把新增字段丢掉。字段语义见 ``docs/api.md``。
+    """
+    app = create_app(_config(tmp_path), [])
+    schema = app.openapi()["components"]["schemas"]["PackageInfo"]["properties"]
+
+    assert schema["hashes_expected"]["type"] == "boolean"
+    assert schema["hashes_expected"]["default"] is False
+    assert "hashes" in schema
