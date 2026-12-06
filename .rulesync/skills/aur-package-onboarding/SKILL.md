@@ -23,7 +23,7 @@ description: 在 aur-packages 仓库接入一个新 AUR 包（add or onboard a n
 Electron 包一律捆绑上游运行时，装 `/opt/<AppName>/`，不用系统 `electronNN`。核对：
 
 - `chrome-sandbox` 的 SUID（稳定发布用无条件 `chmod 4755`）
-- 按 `CARCH` 剔除的无关平台产物：`orcad-template/targets`、`ripgrep`、koffi 的 `musl_*`
+- 按 `CARCH` 剔除的无关平台产物：`ripgrep` 的平台目录、koffi 的 `musl_*`
 - `ldd` + `namcap` 实测的依赖；`options` 含 `!debug`（是否含 `!strip` 按包说明）
 - `.desktop` 的 `Exec=` 指向 `/usr/bin/` 启动器，`StartupWMClass` 用 `xprop WM_CLASS` 实测
 - 上游 tarball 迁移进来的资源（如 desktop 文件）优先用上游那份，不要另存副本

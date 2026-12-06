@@ -7,7 +7,7 @@
 
 ## 一、捆绑方案
 
-完整分发装到 `/opt/<AppName>/`，注意上游目录名大小写（如 `Orca`、`ZCode`）。
+完整分发装到 `/opt/<AppName>/`，注意上游目录名大小写（如 `ZCode`、`QQ`）。
 
 ```bash
 package() {
@@ -19,7 +19,7 @@ package() {
 }
 ```
 
-> 上面的 `_installdir` 只写应用目录名（如 `Orca`、`ZCode`），前缀 `/opt/` 由模板补上。
+> 上面的 `_installdir` 只写应用目录名（如 `ZCode`、`QQ`），前缀 `/opt/` 由模板补上。
 > 本仓库的 venv 类包则用 `_installdir="/opt/${pkgname}"` 配合 `"${pkgdir}${_installdir}"`——
 > 两种写法不要混用，否则安装路径会变成 `/opt/opt/...`。
 
@@ -87,7 +87,7 @@ depends=('gtk3' 'nss' 'alsa-lib' 'at-spi2-core' 'cups' 'libdrm' 'mesa' 'libxkbco
 Electron 包额外需要注意三点：
 
 - `.desktop` 的 `Exec=` 必须指向包在 `/usr/bin/` 安装的图形入口，不能残留上游 `/opt/...` 绝对路径，也不能指向只提供 CLI 的命令。判断依据是实测该命令无参数时是否出窗口
-- 上游把 `/usr/bin/<name>` 做成 CLI shim 时（无参数只打印帮助，开窗要 `open` 子命令），另建一个指向 Electron 主二进制的 `/usr/bin/<name>-gui` 并让 `Exec=` 使用。`Orca` 就是这种形态
+- 上游把 `/usr/bin/<name>` 做成 CLI shim 时（无参数只打印帮助，开窗要 `open` 子命令），另建一个指向 Electron 主二进制的 `/usr/bin/<name>-gui` 并让 `Exec=` 使用
 - `StartupWMClass` 与上游窗口类一致（`xprop WM_CLASS` 实测），否则任务栏图标分组失效
 - 许可证：Electron 分发额外带 `LICENSE.electron.txt` 与 `LICENSES.chromium.html`，按上游实际文件安装
 

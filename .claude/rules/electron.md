@@ -13,9 +13,9 @@ paths:
 
 ## 捆绑方案的要点
 
-1. 完整分发装 `/opt/<AppName>/`，目录名大小写与上游一致（如 `Orca`、`ZCode`）
+1. 完整分发装 `/opt/<AppName>/`，目录名大小写与上游一致（如 `ZCode`、`QQ`）
 2. `chrome-sandbox` 稳定发布用无条件 `chmod 4755`；结构易变的上游用 `if [[ -f ... ]]` 判断并 `warning`
-3. 按 `CARCH` 剔除无关平台的预编译产物（`orcad-template/targets`、`ripgrep`、koffi 的 musl 目录等）；
+3. 按 `CARCH` 剔除无关平台的预编译产物（如 `ripgrep` 的平台目录、koffi 的 `musl_*`）；
    无法判断用途的目录保留
 4. 依赖用 `ldd` + `namcap` 实测，不从框架推断；`options=('!strip' '!debug')` 必须同时存在
 5. `.desktop` 的 `Exec=` 指向 `/usr/bin/` 的图形入口；上游把 `/usr/bin/<name>` 做成 CLI shim 时另建 `<name>-gui` 链接，`StartupWMClass` 用 `xprop WM_CLASS` 实测
