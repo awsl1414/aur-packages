@@ -204,16 +204,33 @@ Wayland 原生窗口不在 X 列表里，验证时用 `--ozone-platform=x11` 强
 
 ### 配置了告警却收不到
 
-按顺序排查：
+先看日志里的可用性结论，原因会直接指向下表某一项：
 
-1. **配置是否生效**：`notifications.enabled` 为 `false` 或渠道列表为空时不投递；
-   `aur-auto-update --list` 能确认配置能被加载。
-2. **渠道是否被跳过**：启动/运行日志里出现「未知的告警渠道类型」或「配置不完整，
-   已跳过」，说明 `type` 拼错或必填字段缺失（email 需 host/sender/recipients，
-   bark 需 device_key）。
-3. **凭证是否读到**：环境变量名是 `AUR_NOTIFY_<TYPE>_<FIELD>`，只覆盖配置里已出现的
+- `aur-metadata` 启动时输出 `失败告警已启用，可用渠道: …`，或带原因的
+  `失败告警不可用：…` / `失败告警未生效：…`
+- `aur-auto-update` 有包失败时输出 `跳过失败告警：<原因>`
+
+| 日志里的原因 | 处理 |
+| ------------ | ---- |
+| `环境变量 AUR_NOTIFY_ENABLED 关闭了告警` | 环境变量优先于配置开关，检查部署环境与 compose 的 `environment` |
+| `配置未启用告警（notifications.enabled 不为 true）` | 打开配置里的 `notifications.enabled`；`[notifications]` 段缺省即关闭 |
+| `未配置告警渠道` | 在 `notifications.channels` 补渠道，或用 `AUR_NOTIFY_CHANNELS` 整段提供 |
+| `已配置的告警渠道均不可用…` | `type` 拼错或必填字段缺失（email 需 host/sender/recipients，bark 需 device_key），紧邻上方有逐条的「已跳过」原因 |
+| `构造告警渠道时异常，详见上方日志` | 渠道选项类型非法（如把 `ttl` 写成了表），按上方的异常堆栈修正 |
+
+渠道可用但仍然收不到，再查这三项：
+
+1. **凭证是否读到**：环境变量名是 `AUR_NOTIFY_<TYPE>_<FIELD>`，只覆盖配置里已出现的
    字段——配置里没写 `password` 时，`AUR_NOTIFY_EMAIL_PASSWORD` 不会被采纳。
-4. **是否被节流**：metadata 有 `cooldown_seconds`，同包同错误在窗口内只发一次；
+2. **是否被节流**：metadata 有 `cooldown_seconds`，同包同错误在窗口内只发一次；
    日志里「告警已抑制」即此情况。
-5. **投递是否失败**：日志里的「告警渠道 … 投递失败」给出渠道返回的错误；Bark 返回
-   非 2xx 会走这一条。告警失败不影响主流程，因此不会改变退出码。
+3. **投递是否失败**：日志里「告警渠道 … 投递失败」给出渠道返回的错误，
+   「告警投递失败，所有渠道均未送达」是汇总行；Bark 返回非 2xx 会走到这里。告警失败
+   不影响主流程，因此不会改变退出码。
+
+确认配置能被加载：`aur-auto-update --list`。
+
+定时更新工作流把仓库 Secrets 注入为 `AUR_NOTIFY_*` 环境变量：`AUR_NOTIFY_ENABLED`、
+`AUR_NOTIFY_CHANNELS`（JSON 渠道列表）与 `AUR_NOTIFY_BARK_DEVICE_KEY` 等凭证变量。
+Secrets 未设置时沿用仓库内默认关闭的 `config.yaml`，失败日志会出现
+`跳过失败告警：配置未启用告警`。变量含义与占位写法见 `projects/aur-notify/README.md`。

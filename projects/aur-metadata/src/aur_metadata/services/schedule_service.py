@@ -168,12 +168,21 @@ class ScheduleService:
         try:
             await self._svc.collect_version(pkg.name)
         except CollectFailedError:
-            # 版本域失败：svc 已落 failed 审计行并发出告警，这里只记录，不重复告警
-            logger.warning("采集 %s 版本失败（已告警）", pkg.name)
+            # 版本域失败：svc 已落 failed 审计行并触发过失败告警出口，这里不重复告警
+            if self._svc.alert_enabled:
+                logger.warning("采集 %s 版本失败（已触发告警）", pkg.name)
+            else:
+                logger.warning(
+                    "采集 %s 版本失败（未配置可用告警渠道，跳过告警）", pkg.name
+                )
         except Exception:
             # 审计之外的意外异常（如 DB 故障）同样交给告警通道，避免静默
             logger.exception("采集 %s 异常", pkg.name)
             await self._svc.emit_failure_alert(pkg.name, "采集异常（见服务日志）")
+            if not self._svc.alert_enabled:
+                logger.warning(
+                    "采集 %s 异常（未配置可用告警渠道，跳过告警）", pkg.name
+                )
 
     async def reload(self) -> list[str]:
         """重新从 DB 加载包配置并同步调度：重建 registry + schedule。

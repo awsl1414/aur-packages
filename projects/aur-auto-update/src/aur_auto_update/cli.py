@@ -22,12 +22,11 @@ def _configure_logging() -> None:
 
 async def _notify_failure(updater: PackageUpdater, summary: UpdateSummary) -> None:
     """投递失败告警。投递异常只记日志，绝不改变本次运行的退出码。"""
-    try:
-        notifier = build_notifier(updater.config.settings.notifications)
-    except Exception:
-        logging.getLogger(__name__).exception("构造告警渠道时异常，跳过本次告警")
-        return
+    log = logging.getLogger(__name__)
+    notifier = build_notifier(updater.config.settings.notifications)
     if not notifier.enabled:
+        level = logging.WARNING if notifier.misconfigured else logging.INFO
+        log.log(level, "跳过失败告警：%s", notifier.disabled_reason)
         return
     failed = len(summary.failures) + len(summary.invalid)
     alert = Alert(
@@ -38,7 +37,7 @@ async def _notify_failure(updater: PackageUpdater, summary: UpdateSummary) -> No
     try:
         await notifier.notify(alert)
     except Exception:
-        logging.getLogger(__name__).exception("投递失败告警时发生异常")
+        log.exception("投递失败告警时发生异常")
 
 
 def _format_failure_alert(summary: UpdateSummary) -> str:

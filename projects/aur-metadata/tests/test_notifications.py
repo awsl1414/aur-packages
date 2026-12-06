@@ -1,5 +1,6 @@
 """metadata 侧的告警接入：配置解析、失败出口与投递。"""
 
+import logging
 from pathlib import Path
 from typing import Any, cast
 
@@ -13,6 +14,7 @@ from aur_metadata.services.notifications import (
     FailureAlertDispatcher,
     NotifierLike,
     build_notifier,
+    log_notifier_status,
 )
 from aur_metadata.services.package_service import PackageService
 
@@ -218,6 +220,7 @@ def test_channel_config_type() -> None:
 
 async def test_schedule_failure_does_not_double_alert(
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """定时路径：版本域失败已由 svc 告警，调度器不得再发一条"""
     from aur_metadata.services.package_service import CollectFailedError
@@ -226,6 +229,8 @@ async def test_schedule_failure_does_not_double_alert(
     alerts: list[tuple[str, str]] = []
 
     class _Svc:
+        alert_enabled = True
+
         async def collect_version(self, _name: str) -> None:
             raise CollectFailedError("采集 demo 版本失败")
 
@@ -242,9 +247,152 @@ async def test_schedule_failure_does_not_double_alert(
 
     service = ScheduleService.__new__(ScheduleService)
     service._svc = cast(PackageService, _Svc())
-    await ScheduleService._collect_version(service, 1)  # type: ignore[arg-type]
+    with caplog.at_level(logging.WARNING, logger="aur_metadata.services.schedule_service"):
+        await ScheduleService._collect_version(service, 1)  # type: ignore[arg-type]
 
     assert alerts == []
+    assert "已触发告警" in caplog.text
+
+
+async def test_schedule_failure_logs_when_alert_unconfigured(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """未配置可用告警渠道时，定时失败日志必须明确提示跳过告警而非『已告警』"""
+    from aur_metadata.services.package_service import CollectFailedError
+    from aur_metadata.services.schedule_service import ScheduleService
+
+    class _Svc:
+        alert_enabled = False
+
+        async def collect_version(self, _name: str) -> None:
+            raise CollectFailedError("采集 demo 版本失败")
+
+        async def emit_failure_alert(self, _name: str, _error: str) -> None:
+            return None
+
+    class _Pkg:
+        name = "demo"
+
+    monkeypatch.setattr(
+        "aur_metadata.services.schedule_service.Package.get",
+        staticmethod(lambda **_kw: _async_return(_Pkg())),
+    )
+
+    service = ScheduleService.__new__(ScheduleService)
+    service._svc = cast(PackageService, _Svc())
+    schedule_logger = "aur_metadata.services.schedule_service"
+    with caplog.at_level(logging.WARNING, logger=schedule_logger):
+        await ScheduleService._collect_version(service, 1)  # type: ignore[arg-type]
+
+    assert "采集 demo 版本失败（未配置可用告警渠道，跳过告警）" in caplog.text
+    assert "已告警" not in caplog.text
+    assert "已触发告警" not in caplog.text
+
+    caplog.clear()
+
+    class _CrashSvc(_Svc):
+        async def collect_version(self, _name: str) -> None:
+            raise RuntimeError("db error")
+
+    service._svc = cast(PackageService, _CrashSvc())
+    with caplog.at_level(logging.WARNING, logger=schedule_logger):
+        await ScheduleService._collect_version(service, 1)  # type: ignore[arg-type]
+
+    assert "采集 demo 异常（未配置可用告警渠道，跳过告警）" in caplog.text
+
+
+async def test_schedule_unexpected_failure_alerts_when_configured(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """已配置渠道：意外异常必须交给告警出口，且不得误报『未配置告警渠道』"""
+    from aur_metadata.services.schedule_service import ScheduleService
+
+    emitted: list[tuple[str, str]] = []
+
+    class _Svc:
+        alert_enabled = True
+
+        async def collect_version(self, _name: str) -> None:
+            raise RuntimeError("db error")
+
+        async def emit_failure_alert(self, name: str, error: str) -> None:
+            emitted.append((name, error))
+
+    class _Pkg:
+        name = "demo"
+
+    monkeypatch.setattr(
+        "aur_metadata.services.schedule_service.Package.get",
+        staticmethod(lambda **_kw: _async_return(_Pkg())),
+    )
+
+    service = ScheduleService.__new__(ScheduleService)
+    service._svc = cast(PackageService, _Svc())
+    with caplog.at_level(logging.WARNING, logger="aur_metadata.services.schedule_service"):
+        await ScheduleService._collect_version(service, 1)  # type: ignore[arg-type]
+
+    assert emitted == [("demo", "采集异常（见服务日志）")]
+    assert "未配置可用告警渠道" not in caplog.text
+
+
+def test_package_service_alert_enabled() -> None:
+    def build(failure_alert: Any) -> PackageService:
+        return PackageService(
+            cast(Fetcher, object()), cast(PackageRegistry, object()), failure_alert=failure_alert
+        )
+
+    assert build(None).alert_enabled is False
+
+    async def _alert(_name: str, _error: str) -> None:
+        return None
+
+    assert build(_alert).alert_enabled is True
+
+
+def test_log_notifier_status_messages(
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("AUR_NOTIFY_ENABLED", raising=False)
+    monkeypatch.delenv("AUR_NOTIFY_CHANNELS", raising=False)
+    status_logger = "aur_metadata.services.notifications"
+
+    disabled = build_notifier(NotificationsConfig(enabled=False, cooldown_seconds=0, channels=()))
+    with caplog.at_level(logging.INFO, logger=status_logger):
+        log_notifier_status(disabled)
+    assert "失败告警未生效：配置未启用告警" in caplog.text
+
+    caplog.clear()
+    unconfigured = build_notifier(NotificationsConfig(enabled=True, cooldown_seconds=0, channels=()))
+    with caplog.at_level(logging.INFO, logger=status_logger):
+        log_notifier_status(unconfigured)
+    assert "失败告警未生效：未配置告警渠道。采集失败将仅记录日志" in caplog.text
+
+    caplog.clear()
+    broken = build_notifier(
+        NotificationsConfig(
+            enabled=True,
+            cooldown_seconds=0,
+            channels=(NotificationChannelConfig(type="bark", options={"device_key": ""}),),
+        )
+    )
+    with caplog.at_level(logging.WARNING, logger=status_logger):
+        log_notifier_status(broken)
+    assert "失败告警不可用：已配置的告警渠道均不可用" in caplog.text
+
+    caplog.clear()
+    enabled = build_notifier(
+        NotificationsConfig(
+            enabled=True,
+            cooldown_seconds=0,
+            channels=(NotificationChannelConfig(type="bark", options={"device_key": "k"}),),
+        )
+    )
+    with caplog.at_level(logging.INFO, logger=status_logger):
+        log_notifier_status(enabled)
+    assert "失败告警已启用，可用渠道: bark" in caplog.text
 
 
 async def _async_return(value: Any) -> Any:

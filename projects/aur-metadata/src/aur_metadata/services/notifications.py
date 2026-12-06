@@ -13,11 +13,8 @@ from aur_notify import (
     Alert,
     ChannelConfig,
     Notifier,
-    build_channels,
-    channels_from_env,
-    env_enabled,
+    build_configured_notifier,
 )
-from aur_notify import build_notifier as _build_notifier
 
 logger = logging.getLogger(__name__)
 
@@ -36,22 +33,22 @@ class NotifierLike(Protocol):
 
 
 def build_notifier(config: NotificationsConfig) -> Notifier:
-    """按配置构造投递器；关闭或无渠道时返回空投递器（``enabled`` 为假）。"""
-    # 环境变量可整段覆盖：部署侧不必改配置文件即可开告警
-    enabled = env_enabled()
-    if enabled is None:
-        enabled = config.enabled
-    if not enabled:
-        return _build_notifier([])
-    env_channels = channels_from_env()
-    if env_channels is not None:
-        return _build_notifier(
-            build_channels(env_channels), cooldown_seconds=config.cooldown_seconds
-        )
-    channels = build_channels(
-        [ChannelConfig(type=item.type, options=item.options) for item in config.channels]
+    """按配置构造投递器；关闭、无渠道或构造出错时返回不可用的投递器（``enabled`` 为假）。"""
+    return build_configured_notifier(
+        config.enabled,
+        [ChannelConfig(type=item.type, options=item.options) for item in config.channels],
+        cooldown_seconds=config.cooldown_seconds,
     )
-    return _build_notifier(channels, cooldown_seconds=config.cooldown_seconds)
+
+
+def log_notifier_status(notifier: Notifier) -> None:
+    """启动时给出告警可用性结论，排查「收不到告警」先看这一行。"""
+    if notifier.enabled:
+        logger.info("失败告警已启用，可用渠道: %s", ", ".join(notifier.channel_names))
+    elif notifier.misconfigured:
+        logger.warning("失败告警不可用：%s。采集失败将跳过告警", notifier.disabled_reason)
+    else:
+        logger.info("失败告警未生效：%s。采集失败将仅记录日志", notifier.disabled_reason)
 
 
 class FailureAlertDispatcher:

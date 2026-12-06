@@ -8,10 +8,15 @@ import asyncio
 import hashlib
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
-from aur_notify.channels import Channel
-from aur_notify.models import Alert, DeliveryResult
+from aur_notify.channels import (
+    Channel,
+    build_channels,
+    channels_from_env,
+    env_enabled,
+)
+from aur_notify.models import Alert, ChannelConfig, DeliveryResult
 
 logger = logging.getLogger(__name__)
 
@@ -37,10 +42,14 @@ class Notifier:
         *,
         cooldown_seconds: float = 0.0,
         clock: Callable[[], float] = time.monotonic,
+        disabled_reason: str | None = None,
+        misconfigured: bool = False,
     ) -> None:
         self._channels = channels
         self._cooldown = cooldown_seconds
         self._clock = clock
+        self._disabled_reason = disabled_reason
+        self._misconfigured = misconfigured
         self._last_sent: dict[tuple[str, str], float] = {}
 
     @property
@@ -50,6 +59,18 @@ class Notifier:
     @property
     def enabled(self) -> bool:
         return bool(self._channels)
+
+    @property
+    def disabled_reason(self) -> str | None:
+        """无可用渠道时的原因说明；存在可用渠道时返回 None。"""
+        if self._channels:
+            return None
+        return self._disabled_reason or "未配置告警渠道"
+
+    @property
+    def misconfigured(self) -> bool:
+        """配置已开启并声明了渠道，但所有渠道均构造失败时为真。"""
+        return not self._channels and self._misconfigured
 
     def _key(self, alert: Alert) -> tuple[str, str]:
         return (alert.source, _fingerprint(alert))
@@ -66,6 +87,9 @@ class Notifier:
         返回各渠道的结果仅供调用方记录，调用方不应据此改变主流程判定。
         """
         if not self._channels:
+            logger.info(
+                "跳过告警投递：%s（source=%s）", self.disabled_reason, alert.source
+            )
             return []
         now = self._clock()
         if not self._should_send(alert, now):
@@ -103,13 +127,71 @@ class Notifier:
                 for ch in self._channels
             ]
         # 至少有一个渠道成功才占用冷却窗口：全部失败时下次仍应重试
-        if self._cooldown > 0 and any(r.ok for r in results):
-            self._last_sent[self._key(alert)] = now
+        ok_channels = [r.channel for r in results if r.ok]
+        if ok_channels:
+            logger.info(
+                "告警已投递（source=%s，成功渠道: %s）",
+                alert.source,
+                ", ".join(ok_channels),
+            )
+            if self._cooldown > 0:
+                self._last_sent[self._key(alert)] = now
+        else:
+            logger.warning("告警投递失败，所有渠道均未送达（source=%s）", alert.source)
         return results
 
 
-def build_notifier(
-    channels: list[Channel], *, cooldown_seconds: float = 0.0
+def _unavailable(
+    reason: str, cooldown_seconds: float, *, misconfigured: bool = False
 ) -> Notifier:
-    """构造投递器；渠道列表来自 ``build_channels`` 的配置解析结果"""
-    return Notifier(channels, cooldown_seconds=cooldown_seconds)
+    return Notifier(
+        [],
+        cooldown_seconds=cooldown_seconds,
+        disabled_reason=reason,
+        misconfigured=misconfigured,
+    )
+
+
+def build_configured_notifier(
+    enabled: bool,
+    configs: Sequence[ChannelConfig],
+    *,
+    cooldown_seconds: float = 0.0,
+) -> Notifier:
+    """不可用时原因保留在 ``disabled_reason``，供调用方记录明确日志。
+
+    本函数不抛异常：渠道构造出错同样降级为不可用，因为告警是副作用，
+    不能让它阻断服务启动或更新流程。
+    """
+    env_flag = env_enabled()
+    try:
+        if env_flag is False:
+            return _unavailable(
+                "环境变量 AUR_NOTIFY_ENABLED 关闭了告警", cooldown_seconds
+            )
+        if env_flag is None and not enabled:
+            return _unavailable(
+                "配置未启用告警（notifications.enabled 不为 true）", cooldown_seconds
+            )
+
+        env_channels = channels_from_env()
+        effective_configs = list(configs) if env_channels is None else env_channels
+        if not effective_configs:
+            return _unavailable("未配置告警渠道", cooldown_seconds)
+
+        channels = build_channels(effective_configs)
+        if not channels:
+            return _unavailable(
+                "已配置的告警渠道均不可用，请检查渠道类型、必填参数与 "
+                "AUR_NOTIFY_<TYPE>_<FIELD> 凭证",
+                cooldown_seconds,
+                misconfigured=True,
+            )
+        return Notifier(channels, cooldown_seconds=cooldown_seconds)
+    except Exception:
+        logger.exception("构造告警渠道时异常")
+        return _unavailable(
+            "构造告警渠道时异常，详见上方日志",
+            cooldown_seconds,
+            misconfigured=True,
+        )

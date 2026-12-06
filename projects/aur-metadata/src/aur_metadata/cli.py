@@ -19,7 +19,6 @@ from fastapi import FastAPI
 from aur_metadata.api.v1.router import api_router as v1_router
 from aur_metadata.config import (
     AppConfig,
-    NotificationsConfig,
     PackageConfig,
     load_config,
     load_packages,
@@ -29,7 +28,11 @@ from aur_metadata.fetcher import Fetcher
 from aur_metadata.parsers.base import PackageFileVersionParser
 from aur_metadata.parsers.registry import get_parser
 from aur_metadata.response import register_exception_handlers
-from aur_metadata.services.notifications import FailureAlertDispatcher, build_notifier
+from aur_metadata.services.notifications import (
+    FailureAlertDispatcher,
+    build_notifier,
+    log_notifier_status,
+)
 from aur_metadata.services.package_seeder import sync_packages_from_config
 from aur_metadata.services.package_service import PackageService
 from aur_metadata.services.registry_loader import load_registry_from_db
@@ -42,9 +45,6 @@ def _configure_logging() -> None:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         handlers=[logging.StreamHandler(sys.stdout)],
     )
-
-
-logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -70,15 +70,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
         # follow_redirects：GitHub release 等 CDN 会 302 到带签名的临时下载链接，
         # 不跟随则流式下载在重定向处直接失败
-        # 告警是可选副作用：未配置渠道时 dispatcher.enabled 为假，一切照旧。
-        # 配置写错同样降级为「不告警」，不能让服务起不来。
-        try:
-            notifier = build_notifier(config.notifications)
-        except Exception:
-            logger.exception("构造告警渠道时异常，本次启动不启用告警")
-            notifier = build_notifier(NotificationsConfig(
-                enabled=False, cooldown_seconds=0.0, channels=()
-            ))
+        notifier = build_notifier(config.notifications)
+        log_notifier_status(notifier)
         dispatcher = FailureAlertDispatcher(notifier)
         app.state.alert_dispatcher = dispatcher
 
@@ -90,7 +83,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
                 fetcher,
                 registry,
                 min_collect_interval_seconds=config.scheduler.min_collect_interval_seconds,
-                failure_alert=dispatcher.notify,
+                failure_alert=dispatcher.notify if dispatcher.enabled else None,
             )
             app.state.package_service = package_service
 

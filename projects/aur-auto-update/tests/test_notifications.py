@@ -1,5 +1,6 @@
 """更新工具的失败告警接入：失败汇总与投递。"""
 
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -143,11 +144,62 @@ async def test_notify_failure_swallows_notifier_errors(
         await updater.close()
 
 
-async def test_notify_failure_noop_without_channels(tmp_path: Path) -> None:
+def _skip_reasons(caplog: pytest.LogCaptureFixture) -> list[tuple[str, int]]:
+    """取出 ``_notify_failure`` 的跳过日志：``(原因, 日志级别)``。"""
+    return [
+        (record.getMessage().removeprefix("跳过失败告警："), record.levelno)
+        for record in caplog.records
+        if record.getMessage().startswith("跳过失败告警：")
+    ]
+
+
+async def test_notify_failure_noop_without_channels(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("AUR_NOTIFY_ENABLED", raising=False)
+    monkeypatch.delenv("AUR_NOTIFY_CHANNELS", raising=False)
     config_path = _write_config(tmp_path)
     updater = PackageUpdater(config_path)
     try:
-        # 无渠道时直接返回，不应触碰网络
-        await _notify_failure(updater, UpdateSummary(success=0, total=1, failures={"p": "x"}))
+        with caplog.at_level(logging.INFO, logger="aur_auto_update.cli"):
+            await _notify_failure(
+                updater, UpdateSummary(success=0, total=1, failures={"p": "x"})
+            )
     finally:
         await updater.close()
+
+    assert _skip_reasons(caplog) == [("未配置告警渠道", logging.INFO)]
+
+
+async def test_notify_failure_logs_misconfigured_channels(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("AUR_NOTIFY_ENABLED", raising=False)
+    monkeypatch.delenv("AUR_NOTIFY_CHANNELS", raising=False)
+    config_path = _write_config(
+        tmp_path,
+        """
+  notifications:
+    enabled: true
+    channels:
+      - type: bark
+        options:
+          device_key: ""
+""",
+    )
+    updater = PackageUpdater(config_path)
+    try:
+        with caplog.at_level(logging.INFO, logger="aur_auto_update.cli"):
+            await _notify_failure(
+                updater, UpdateSummary(success=0, total=1, failures={"p": "x"})
+            )
+    finally:
+        await updater.close()
+
+    [(reason, level)] = _skip_reasons(caplog)
+    assert "均不可用" in reason
+    assert level == logging.WARNING

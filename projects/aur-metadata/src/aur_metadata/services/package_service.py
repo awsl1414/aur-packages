@@ -36,10 +36,10 @@ class CollectThrottledError(Exception):
 
 
 class CollectFailedError(RuntimeError):
-    """版本域采集失败（已落 failed 审计行并发出告警）。
+    """版本域采集失败（已落 failed 审计行并触发失败告警出口）。
 
-    继承 RuntimeError 以保持 refresh 路由的 502 映射；调度器据此区分「已告警的
-    版本失败」与真正的意外异常，避免同一次失败告警两次。
+    继承 RuntimeError 以保持 refresh 路由的 502 映射；调度器据此区分
+    「已由版本域处理的失败」与真正的意外异常，避免同一次失败告警两次。
     """
 
 
@@ -77,13 +77,17 @@ class PackageService:
         self.fetcher = fetcher
         self.registry = registry
         self._min_collect_interval = min_collect_interval_seconds
-        # 失败告警回调：参数为 (包名, 错误描述)。由 lifespan 注入 notifier；
+        # 失败告警回调：参数为 (包名, 错误描述)。仅在存在可用告警渠道时注入；
         # 告警是副作用，异常在此吞掉，不影响采集判定与落库。
         self._failure_alert = failure_alert
         # per-package 采集锁：保证同包不重入（QQ 签名 / 安装包头部下载较慢）
         self._locks: dict[str, asyncio.Lock] = {}
         # per-package 上次采集完成时间（仅内存，重启重置；节流共用）
         self._last_collected: dict[str, datetime] = {}
+
+    @property
+    def alert_enabled(self) -> bool:
+        return self._failure_alert is not None
 
     # ── 节流 / 运行时清理 ────────────────────────────────────────────────
 
@@ -215,7 +219,7 @@ class PackageService:
     async def _collect_version_locked(self, name: str) -> PackageInfo:
         """实际采集逻辑（调用方已持 per-package 锁）。
 
-        版本域失败（已落 failed 审计行并已告警）抛 ``CollectFailedError``：
+        版本域失败（已落 failed 审计行并触发失败告警出口）抛 ``CollectFailedError``：
         refresh 路径据此转 502，定时路径按类型跳过重复告警。成功后回读 DB
         返回最新快照。
         """

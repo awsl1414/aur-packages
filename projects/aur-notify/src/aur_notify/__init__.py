@@ -1,6 +1,6 @@
 """故障告警的共享库。
 
-对外入口：配置转换为 ``ChannelConfig`` 后交给 ``build_channels`` / ``build_notifier``；
+对外入口：应用配置转换为 ``ChannelConfig`` 后交给 ``build_configured_notifier``；
 导入本包即注册内置渠道（email、bark）。使用方只依赖这里的公开名字。
 """
 
@@ -16,7 +16,7 @@ from aur_notify.channels import (
     register,
 )
 from aur_notify.models import Alert, DeliveryResult
-from aur_notify.notifier import Notifier, build_notifier
+from aur_notify.notifier import Notifier, build_configured_notifier
 
 __all__ = [
     "Alert",
@@ -25,7 +25,7 @@ __all__ = [
     "DeliveryResult",
     "Notifier",
     "build_channels",
-    "build_notifier",
+    "build_configured_notifier",
     "channels_from_env",
     "env_enabled",
     "register",
