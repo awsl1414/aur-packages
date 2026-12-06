@@ -11,7 +11,7 @@
 ## 命名
 
 `<pkgname>.txt`，与 `packages/<pkgname>` 对应。当前已有 `navicat17-premium-zh-cn.txt`、
-`z-code.txt`、`orca-ide.txt`、`rustmusic.txt`、`wechat-devtools-linux.txt`、
+`z-code.txt`、`rustmusic.txt`、`wechat-devtools-linux.txt`、
 `qingjian-fcitx5-bin.txt` 等。
 
 ## 添加新包快照

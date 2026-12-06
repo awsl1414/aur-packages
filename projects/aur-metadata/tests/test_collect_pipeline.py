@@ -158,18 +158,6 @@ _SOURCES: dict[str, dict[str, Any]] = {
             },
         },
     },
-    "orca-ide": {
-        "file": "orca_release_latest.json",
-        "expected": {
-            "version": "1.4.257",
-            "urls": {
-                "x86_64": "https://github.com/stablyai/orca/releases/download/v1.4.257/"
-                "orca-ide_1.4.257_amd64.deb",
-                "aarch64": "https://github.com/stablyai/orca/releases/download/v1.4.257/"
-                "orca-ide_1.4.257_arm64.deb",
-            },
-        },
-    },
     "rustmusic": {
         "file": "rustmusic_release_latest.json",
         "expected": {

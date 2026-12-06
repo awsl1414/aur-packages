@@ -48,13 +48,6 @@ def test_load_default_packages_file() -> None:
     assert isinstance(zen.parser_config["version"], list)
     assert len(zen.parser_config["version"]) == 2
     assert set(zen.parser_config["url"]) == {"x86_64", "aarch64"}
-    # orca-ide 的 version/url 子表都必须绑定到它自己，后面新增条目时不能挂错
-    orca = by_name["orca-ide"]
-    assert orca.parser_type == "rule"
-    assert orca.parser_config["version"]["expr"] == "tag_name"
-    assert set(orca.parser_config["url"]) == {"x86_64", "aarch64"}
-    assert "_amd64.deb" in orca.parser_config["url"]["x86_64"]["expr"]
-    assert "_arm64.deb" in orca.parser_config["url"]["aarch64"]["expr"]
     # rustmusic 的 version/url 子表必须绑定到它自己；deb 架构标识是
     # x86_64→amd64、aarch64→arm64，两者不一致，规则写混会取不到 URL
     rust = by_name["rustmusic"]
@@ -63,7 +56,7 @@ def test_load_default_packages_file() -> None:
     assert set(rust.parser_config["url"]) == {"x86_64", "aarch64"}
     assert "_amd64.deb" in rust.parser_config["url"]["x86_64"]["expr"]
     assert "_arm64.deb" in rust.parser_config["url"]["aarch64"]["expr"]
-    # solomd 夹在 orca-ide 与 rustmusic 之间，子表绑定错误会串到相邻包
+    # solomd 紧邻 rustmusic，子表绑定错误会串到相邻包
     solomd = by_name["solomd"]
     assert solomd.parser_type == "rule"
     assert solomd.parser_config["version"]["regex"] == r"^v(\d+\.\d+\.\d+)$"

@@ -40,7 +40,6 @@ DEFAULT_PACKAGE_NAMES: set[str] = {
     "trae-cn",
     "zen-browser",
     "zcode",
-    "orca-ide",
     "rustmusic",
     "solomd",
     "qingjian",

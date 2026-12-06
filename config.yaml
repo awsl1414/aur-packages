@@ -161,27 +161,6 @@ packages:
       - x86_64
       - aarch64
 
-  orca-ide:
-    name: orca-ide
-    pkgbuild: "packages/orca-ide/PKGBUILD"
-    update_source_url: true
-    # 定时发布不构建软件包：剪裁依赖上游 targets/ripgrep/koffi 的目录形态，
-    # 上游改动会让剪裁路径静默失配，故不参与自动更新。
-    enable: true
-    arch:
-      - x86_64
-      - aarch64
-    github:
-      repo: stablyai/orca
-      # 严格三段式：仓库另有 mobile-android-vX.Y.Z 产品线，宽松匹配会写错版本
-      version:
-        - source: tag_name
-          regex: '^v(\d+\.\d+\.\d+)$'
-          group: 1
-      assets:
-        x86_64: "*_amd64.deb"
-        aarch64: "*_arm64.deb"
-
   rustmusic:
     name: rustmusic
     pkgbuild: "packages/rustmusic/PKGBUILD"

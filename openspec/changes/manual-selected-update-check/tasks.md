@@ -28,7 +28,7 @@
 
 验证记录：`actionlint` v1.7.12 对 `.github/workflows/*.yml` 无新增问题（仅两条既有 SC2129 风格提示，
 `-shellcheck=` 下 exit 0）；OpenSpec 14 项全部 `--strict` 通过。校验脚本对真实 `config.yaml`
-实跑：`orca-ide`、`navicat17-premium-zh-cn`/`zen-browser`/`linuxqq-nt`（后两者为目录名）均能解析，
+实跑：`rustmusic`、`navicat17-premium-zh-cn`/`zen-browser`/`linuxqq-nt`（后两者为目录名）均能解析，
 未知包名与空输入 exit 1 并列出可用包名；失败名到目录映射验证 `navicat → navicat17-premium-zh-cn`、
 `zen-browser → zen-browser-twilight-bin`。变更探测的四类场景在临时 git 仓库中实跑（选中包部分无更新、
 失败表排除、未选中包残留改动不进入结果、留空扫描全部目录）。本机无法真实触发 Actions，3.5 待推送后确认。

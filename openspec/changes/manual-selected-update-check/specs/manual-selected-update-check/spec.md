@@ -13,8 +13,8 @@
 提供输入时只有这些包进入更新流程。
 
 #### Scenario: 指定一个或多个包
-- **WHEN** 手动触发并输入 `orca-ide linuxqq-nt`
-- **THEN** 只有 `orca-ide` 与 `linuxqq-nt` 进入更新流程，其余包不被检查也不被提交
+- **WHEN** 手动触发并输入 `rustmusic linuxqq-nt`
+- **THEN** 只有 `rustmusic` 与 `linuxqq-nt` 进入更新流程，其余包不被检查也不被提交
 
 #### Scenario: 输入为空
 - **WHEN** 手动触发且不填包名

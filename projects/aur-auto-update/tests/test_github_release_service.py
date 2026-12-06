@@ -14,13 +14,13 @@ from aur_auto_update.config import GithubSourceConfig, PackageConfig
 from aur_auto_update.fetcher import Fetcher
 from aur_auto_update.services.github_release_service import GithubReleaseService
 
-_ORCA_RELEASE: dict[str, Any] = {
-    "tag_name": "v1.4.258",
-    "name": "1.4.258",
+_DEB_RELEASE: dict[str, Any] = {
+    "tag_name": "v5.4.9",
+    "name": "SoloMD v5.4.9",
     "assets": [
-        {"name": "orca-ide-1.4.258.x86_64.rpm", "browser_download_url": "https://x/rpm"},
-        {"name": "orca-ide_1.4.258_amd64.deb", "browser_download_url": "https://x/amd64.deb"},
-        {"name": "orca-ide_1.4.258_arm64.deb", "browser_download_url": "https://x/arm64.deb"},
+        {"name": "SoloMD-5.4.9-1.x86_64.rpm", "browser_download_url": "https://x/rpm"},
+        {"name": "SoloMD_5.4.9_amd64.deb", "browser_download_url": "https://x/amd64.deb"},
+        {"name": "SoloMD_5.4.9_arm64.deb", "browser_download_url": "https://x/arm64.deb"},
     ],
 }
 
@@ -66,16 +66,16 @@ def _pkg(
     )
 
 
-async def test_orca_latest_tag_and_suffix_assets() -> None:
+async def test_latest_tag_and_suffix_assets() -> None:
     """latest + tag_name 正则 + 后缀匹配，避开同仓库 rpm"""
     github = GithubSourceConfig(
-        repo="stablyai/orca",
+        repo="zhitongblog/solomd",
         version=[{"source": "tag_name", "regex": r"^v(\d+\.\d+\.\d+)$", "group": 1}],
         assets={"x86_64": "*_amd64.deb", "aarch64": "*_arm64.deb"},
     )
-    parsed = await _service(_ORCA_RELEASE).fetch(_pkg(github, ["x86_64", "aarch64"]))
+    parsed = await _service(_DEB_RELEASE).fetch(_pkg(github, ["x86_64", "aarch64"]))
     assert parsed is not None
-    assert parsed.version == "1.4.258"
+    assert parsed.version == "5.4.9"
     assert parsed.urls == {
         "x86_64": "https://x/amd64.deb",
         "aarch64": "https://x/arm64.deb",
@@ -130,11 +130,11 @@ async def test_zen_version_fallback_rule() -> None:
 async def test_missing_asset_fails() -> None:
     """支持的架构在 assets 中找不到 → 返回 None，不下发不完整结果"""
     github = GithubSourceConfig(
-        repo="stablyai/orca",
+        repo="zhitongblog/solomd",
         version=[{"source": "tag_name", "regex": r"^v(\d+\.\d+\.\d+)$", "group": 1}],
         assets={"x86_64": "*_amd64.deb", "aarch64": "*_arm64.deb"},
     )
-    release = dict(_ORCA_RELEASE, assets=_ORCA_RELEASE["assets"][:2])
+    release = dict(_DEB_RELEASE, assets=_DEB_RELEASE["assets"][:2])
     assert await _service(release).fetch(_pkg(github, ["x86_64", "aarch64"])) is None
 
 
@@ -178,12 +178,12 @@ async def test_github_headers_and_token(monkeypatch) -> None:
     """请求带 GitHub 推荐头；设置 GITHUB_TOKEN 时附带 Authorization"""
     monkeypatch.setenv("GITHUB_TOKEN", "secret-token")
     github = GithubSourceConfig(
-        repo="stablyai/orca",
+        repo="zhitongblog/solomd",
         version=[{"source": "tag_name", "regex": r"^v(\d+\.\d+\.\d+)$", "group": 1}],
         assets={"x86_64": "*_amd64.deb"},
     )
     calls: list[httpx.Request] = []
-    parsed = await _service(_ORCA_RELEASE, calls=calls).fetch(_pkg(github))
+    parsed = await _service(_DEB_RELEASE, calls=calls).fetch(_pkg(github))
     assert parsed is not None
     request = calls[0]
     assert request.headers["Accept"] == "application/vnd.github+json"
@@ -207,4 +207,4 @@ async def test_fixed_tag_url(monkeypatch) -> None:
 
 def test_parsed_release_json_roundtrip() -> None:
     """release JSON 必须能原样序列化（MockTransport 与真实响应同形态）"""
-    assert json.loads(json.dumps(_ORCA_RELEASE))["tag_name"] == "v1.4.258"
+    assert json.loads(json.dumps(_DEB_RELEASE))["tag_name"] == "v5.4.9"

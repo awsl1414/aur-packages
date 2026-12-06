@@ -4,7 +4,7 @@
 
 - [x] 1.1 抓取真实上游响应存入 `projects/aur-metadata/tests/fixtures/`：QQ pcConfig、
   PyPI bt-dualboot-ng、SoloMD release、Trae 国际/国内 manifest、ZCode deb 头部
-- [x] 1.2 确认既有夹具（orca / rustmusic / zen / navicat / qingjian）均为真实响应
+- [x] 1.2 确认既有夹具（rustmusic / zen / navicat / qingjian）均为真实响应
 
 ## 2. aur-metadata 采集链路
 
