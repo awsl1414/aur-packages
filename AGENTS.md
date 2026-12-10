@@ -58,7 +58,8 @@ uv run ty check projects/
 - 项目统一使用 `uv` 管理和运行，禁止显式使用 `python` 命令（特殊情况除外）
 - 添加依赖：运行依赖进对应成员 `pyproject.toml`（`uv add --package <member> <pkg>`），开发依赖进成员 `dev` 组，ruff/ty 进根 `dev` 组
 - 导入使用带包名前缀的绝对导入（如 `from aur_auto_update.services.package_updater import PackageUpdater`、`from aur_metadata.fetcher import Fetcher`）
-- Python 版本要求 >= 3.13
+- 本机配了 PyPI 镜像时，裸 `uv run` / `uv sync` 会把 `uv.lock` 的 registry 改写成镜像地址：验证用 `uv run --frozen`，误改后 `git checkout -- uv.lock`；只有真正改依赖才 `uv lock`
+- `ruff format --check` 在仓库里有历史遗留的不合规文件，只格式化自己改动的文件，不做全库格式化
 
 ## 关键约定
 
