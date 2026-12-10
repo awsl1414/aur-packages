@@ -36,7 +36,7 @@ _ZEN_RELEASE: dict[str, Any] = {
 
 
 def _service(
-    payload: dict[str, Any],
+    payload: dict[str, Any] | list[dict[str, Any]],
     *,
     status: int = 200,
     calls: list[httpx.Request] | None = None,
@@ -257,7 +257,7 @@ _ET_RELEASES: list[dict[str, Any]] = [
 async def test_prerelease_skips_nightly_and_stable() -> None:
     """prerelease=true + exclude_tags：跳过 nightly，取最新带标记的预发布"""
     calls: list[httpx.Request] = []
-    service = _service(_ET_RELEASES, calls=calls)  # type: ignore[arg-type]
+    service = _service(_ET_RELEASES, calls=calls)
     github = GithubSourceConfig.model_validate(
         {
             "repo": "EasyTier/EasyTier",
