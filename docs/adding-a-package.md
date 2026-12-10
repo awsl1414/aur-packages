@@ -53,9 +53,11 @@
 | 字段 | 必填 | 说明 |
 | ---- | ---- | ---- |
 | `repo` | ✓ | `owner/repo` |
-| `tag` | — | 固定 release tag；留空则用 `/releases/latest` |
-| `version` | ✓ | 版本提取规则（表或表数组）。`source` 为 `tag_name`/`name`，`regex` 提取，`group` 取捕获组或 `template` 拼接；多条规则按序 fallback |
-| `assets` | ✓ | 架构 → asset 匹配规则。`*` 开头为后缀匹配，否则精确匹配文件名；键须覆盖 `arch` 清单 |
+| `tag` | — | 固定 release tag；留空则用 `/releases/latest`（`prerelease: true` 时改取 releases 列表） |
+| `prerelease` | — | `true`：取 releases 列表中最新的 `prerelease=true` 且非 draft 的发布，与 `tag` 互斥 |
+| `exclude_tags` | — | 仅配合 `prerelease`，列表中的 tag 不参与选择（如滚动的 `nightly`） |
+| `version` | ✓ | 版本提取规则（表或表数组）。`source` 为 `tag_name`/`name`/`body`（release 正文），`regex` 提取，`group` 取捕获组或 `template` 拼接；多条规则按序 fallback |
+| `assets` | ✓ | 架构 → asset 匹配规则。含通配符（`*` `?` `[`）按 fnmatch 整名匹配（`*x86_64.tar.gz` 即后缀匹配，`app-*-amd64.deb` 可跳过文件名里的版本号），否则精确匹配文件名；键须覆盖 `arch` 清单 |
 
 该段的规则与 `projects/aur-metadata/configs/packages.toml` 中的采集规则作用相同，
 新增或修改 GitHub 包时两处须同步维护。

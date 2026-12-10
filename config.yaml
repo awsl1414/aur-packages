@@ -263,3 +263,95 @@ packages:
       repo: "https://github.com/zhl-HFUT/vtype-linux.git"
       ref: "HEAD"
       short_sha_length: 7
+
+  # EasyTier Pre-release / Nightly：core+cli+web 与 GUI 各一个包。规则与 packages.toml 保持一致。
+
+  easytier-pre-bin:
+    name: easytier-pre-bin
+    pkgbuild: "packages/easytier-pre-bin/PKGBUILD"
+    update_source_url: true
+    enable: true
+    arch:
+      - x86_64
+      - aarch64
+      - riscv64
+      - loong64
+    github:
+      repo: EasyTier/EasyTier
+      # 列表中最新的 prerelease（排除滚动的 nightly），与 packages.toml 的选择器一致
+      prerelease: true
+      exclude_tags: [nightly]
+      version:
+        - source: tag_name
+          regex: '^v(\d+\.\d+\.\d+)$'
+          group: 1
+      assets:
+        x86_64: "easytier-linux-x86_64-v*.zip"
+        aarch64: "easytier-linux-aarch64-v*.zip"
+        riscv64: "easytier-linux-riscv64-v*.zip"
+        loong64: "easytier-linux-loongarch64-v*.zip"
+
+  easytier-gui-pre-bin:
+    name: easytier-gui-pre-bin
+    pkgbuild: "packages/easytier-gui-pre-bin/PKGBUILD"
+    update_source_url: true
+    enable: true
+    arch:
+      - x86_64
+      - aarch64
+    github:
+      repo: EasyTier/EasyTier
+      # 列表中最新的 prerelease（排除滚动的 nightly），与 packages.toml 的选择器一致
+      prerelease: true
+      exclude_tags: [nightly]
+      version:
+        - source: tag_name
+          regex: '^v(\d+\.\d+\.\d+)$'
+          group: 1
+      assets:
+        x86_64: "easytier-gui_*_amd64.deb"
+        aarch64: "easytier-gui_*_arm64.deb"
+
+  easytier-nightly-bin:
+    name: easytier-nightly-bin
+    pkgbuild: "packages/easytier-nightly-bin/PKGBUILD"
+    update_source_url: true
+    enable: true
+    arch:
+      - x86_64
+      - aarch64
+      - riscv64
+      - loong64
+    github:
+      repo: EasyTier/EasyTier
+      tag: nightly
+      # 版本取自 release 正文：基准版本 + 最新提交日期 + 短哈希
+      version:
+        - source: body
+          regex: '(?s)Commit: \[([0-9a-f]{7})[0-9a-f]*\].*?Changes since \[v(\d+\.\d+\.\d+)\].*?\n- (\d{4})-(\d{2})-(\d{2}) '
+          template: "{1}.r{2}{3}{4}.{0}"
+      assets:
+        x86_64: "easytier-linux-x86_64-v*.zip"
+        aarch64: "easytier-linux-aarch64-v*.zip"
+        riscv64: "easytier-linux-riscv64-v*.zip"
+        loong64: "easytier-linux-loongarch64-v*.zip"
+
+  easytier-gui-nightly-bin:
+    name: easytier-gui-nightly-bin
+    pkgbuild: "packages/easytier-gui-nightly-bin/PKGBUILD"
+    update_source_url: true
+    enable: true
+    arch:
+      - x86_64
+      - aarch64
+    github:
+      repo: EasyTier/EasyTier
+      tag: nightly
+      # 版本取自 release 正文：基准版本 + 最新提交日期 + 短哈希
+      version:
+        - source: body
+          regex: '(?s)Commit: \[([0-9a-f]{7})[0-9a-f]*\].*?Changes since \[v(\d+\.\d+\.\d+)\].*?\n- (\d{4})-(\d{2})-(\d{2}) '
+          template: "{1}.r{2}{3}{4}.{0}"
+      assets:
+        x86_64: "easytier-gui_*_amd64.deb"
+        aarch64: "easytier-gui_*_arm64.deb"

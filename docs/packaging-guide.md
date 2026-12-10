@@ -42,7 +42,7 @@ makepkg --printsrcinfo > .SRCINFO
 
 - Arch Linux 使用 SPDX 许可证标识符（如 `MIT`、`Apache-2.0`、`GPL-3.0-or-later`）
 - BSD、MIT 等许可族使用 SPDX 标识符（如 `BSD-3-Clause`），但需提供对应的许可证文件
-- 非标准许可证使用 `LicenseRef-license-name` 格式（`custom:` 不是有效 SPDX 标识符，namcap 会报错）
+- 非标准许可证使用 `LicenseRef-license-name`（Arch Wiki 仍接受 `custom:license-name`，但它不是 SPDX 标识符，本仓库统一用 `LicenseRef-`）；许可证文本装到 `/usr/share/licenses/${pkgname}/`
 - 组合许可证遵循 SPDX 语法（如 `'Apache-2.0 WITH LLVM-exception'`），必须为单引号包裹的单个字符串
 
 安装到 `/usr/share/licenses/${pkgname}/`：
@@ -55,6 +55,7 @@ install -Dm644 "LICENSE.txt" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 
 - 不应包含包名（`namcap` 会警告 `Description should not contain the package name`）
 - 应简洁描述包的功能，可包含上游名称或功能区分信息
+- 建议不超过 80 个字符（Arch package guidelines）
 
 ```bash
 # ✓ 正确
@@ -102,7 +103,7 @@ optdepends=('hunspell: Spell checking')
 
 1. 使用 `namcap *.pkg.tar.zst` 和 `find-libdeps` 检查实际依赖
 2. 区分 **E（Error）** 和 **W（Warning）** 输出：Error 级别的缺失依赖必须添加
-3. `namcap` 报告的 `implicitly satisfied` 依赖已被现有 `depends` 的传递依赖覆盖，无需重复添加
+3. `namcap` 报告的 `implicitly satisfied` 只表示该依赖已被传递满足。二进制 `NEEDED`（`readelf -d`）里的直接库依赖仍须显式列出——Arch package guidelines 明确要求列出所有直接依赖、不依赖传递依赖
 
 AppImage 包几乎捆绑所有依赖，`depends` 只需列出**未捆绑的系统库**（如 `fontconfig`、`freetype2`）：
 
@@ -416,6 +417,24 @@ template = "{0}_beta.{1}"                      # → 5.0.6_beta.2
 ```
 
 按这种方式拿到的版本天然是渠道内的最新发布，不需要再判断 `prerelease` 标志。
+
+### Pre-release 与 Nightly 多渠道并存 [项目约定]
+
+上游同时发布稳定版、多个 Pre-release 和一个滚动覆盖的 `nightly`（如 EasyTier）时，一个渠道一个包：
+
+- **Pre-release 渠道**：取 releases 列表中最新的 `prerelease=true` 且非 draft、tag 不是 `nightly` 的发布。
+  metadata 用 `fetch_url = .../releases?per_page=30` 加 jmespath
+  `[?prerelease && !draft && tag_name != 'nightly'] | [0]`（顶层是数组，rule 解析器支持）；
+  updater 用 `github.prerelease: true` 加 `exclude_tags: [nightly]`。
+- **Nightly 渠道**：固定 tag `nightly`，tag 不含版本，版本取自 release 正文，格式
+  `<基准版本>.r<提交日期>.<短哈希>`（如 `2.7.1.r20261205.d6a1b6d`）。metadata 用 jmespath `body`
+  加 `template`，updater 用 `version.source: body`，两边正则须一致。
+- **文件名恒定的资产**（nightly 的资产名仍写上一个发布版号）：source 用
+  `<pkgname>-<arch>-${pkgver}-${pkgrel}.<ext>::URL` 别名，让版本或 `pkgrel` 变化时绕开 SRCDEST 缓存；
+  URL 仍写字面量。资产名里的版本号用 `*` 通配（如 `easytier-linux-x86_64-v*.zip`）。
+- **互斥**：各渠道包的 `provides` 对齐稳定版包名，`conflicts` 覆盖稳定版、另一渠道，以及 AUR 上已有的
+  同类包。核对方法：AUR RPC `info` 查 `Provides`/`Conflicts`，再读它们的 PKGBUILD 看安装路径；
+  只有路径重叠（如同装 `/usr/bin/easytier-core`）才需要互斥，装在 `/opt` 下的不用。
 
 ---
 
