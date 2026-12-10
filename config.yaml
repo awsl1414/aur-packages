@@ -212,7 +212,7 @@ packages:
     name: qingjian
     pkgbuild: "packages/qingjian-fcitx5-bin/PKGBUILD"
     update_source_url: true
-    enable: true
+    enable: false
     arch:
       - x86_64
     github:
