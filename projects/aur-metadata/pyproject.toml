@@ -5,7 +5,7 @@
 # （uv.lock 记录成员版本，--locked 会校验）。
 [project]
 name = "aur-metadata"
-version = "1.1.0"
+version = "1.2.0"
 description = "AUR packages metadata service"
 readme = "README.md"
 requires-python = ">=3.13"
