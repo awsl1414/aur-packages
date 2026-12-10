@@ -45,6 +45,10 @@ DEFAULT_PACKAGE_NAMES: set[str] = {
     "qingjian",
     "wechat-devtools-linux",
     "antigravity-server-beta",
+    "easytier-pre-bin",
+    "easytier-gui-pre-bin",
+    "easytier-nightly-bin",
+    "easytier-gui-nightly-bin",
 }
 
 

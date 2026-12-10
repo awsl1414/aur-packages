@@ -128,8 +128,8 @@ class VersionRule(BaseModel):
     @field_validator("source")
     @classmethod
     def _check_source(cls, value: str) -> str:
-        if value not in ("tag_name", "name"):
-            raise ValueError(f"version.source 必须为 tag_name 或 name，得到 {value!r}")
+        if value not in ("tag_name", "name", "body"):
+            raise ValueError(f"version.source 必须为 tag_name、name 或 body，得到 {value!r}")
         return value
 
     @field_validator("group")
@@ -169,8 +169,12 @@ class GithubSourceConfig(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     repo: str
-    # GitHub release 的 tag；为空表示 /releases/latest
+    # GitHub release 的 tag；为空且未开启 prerelease 时表示 /releases/latest
     tag: str | None = None
+    # true：取 releases 列表中最新的预发布（prerelease=true 且非 draft），与 tag 互斥
+    prerelease: bool = False
+    # prerelease 选择时排除的 tag（如滚动覆盖的 nightly，它有独立的包）
+    exclude_tags: list[str] = Field(default_factory=list)
     version: list[VersionRule] = Field(min_length=1)
     assets: dict[str, str]
 
@@ -188,6 +192,14 @@ class GithubSourceConfig(BaseModel):
         if value.count("/") != 1 or not all(value.split("/")):
             raise ValueError(f"github.repo 须为 owner/repo 形式，得到 {value!r}")
         return value
+
+    @model_validator(mode="after")
+    def _check_prerelease_options(self) -> "GithubSourceConfig":
+        if self.prerelease and self.tag:
+            raise ValueError("github.prerelease 与 github.tag 互斥")
+        if self.exclude_tags and not self.prerelease:
+            raise ValueError("github.exclude_tags 仅在 prerelease 为 true 时有意义")
+        return self
 
 
 class VcsSourceConfig(BaseModel):

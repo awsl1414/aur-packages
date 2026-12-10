@@ -178,7 +178,7 @@ class TestPackageConfigUnknownArch:
         config = PackageConfig(
             name="test",
             pkgbuild="packages/test/PKGBUILD",
-            arch=["x86_64", "riscv64"],
+            arch=["x86_64", "mips64"],
         )
         archs = config.get_supported_archs()
         assert archs == [ArchEnum.X86_64]
@@ -308,14 +308,14 @@ class TestGithubSourceConfig:
             )
 
     def test_invalid_source_rejected(self) -> None:
-        with pytest.raises(ValueError, match="tag_name 或 name"):
+        with pytest.raises(ValueError, match="tag_name、name 或 body"):
             PackageConfig.model_validate(
                 {
                     "name": "app",
                     "pkgbuild": "packages/app/PKGBUILD",
                     "github": {
                         "repo": "owner/repo",
-                        "version": {"source": "body", "regex": r"v(.+)"},
+                        "version": {"source": "title", "regex": r"v(.+)"},
                         "assets": {"x86_64": "*"},
                     },
                 }

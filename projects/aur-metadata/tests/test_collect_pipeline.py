@@ -216,6 +216,52 @@ _SOURCES: dict[str, dict[str, Any]] = {
             },
         },
     },
+    # EasyTier：pre 取 releases 列表里最新的非 nightly prerelease；nightly 版本取自
+    # release 正文（Commit + Changes since + 首条变更日期），资产名仍带 v2.7.1
+    "easytier-pre-bin": {
+        "file": "easytier_releases.json",
+        "expected": {
+            "version": "2.7.1",
+            "urls": {
+                "x86_64": "https://github.com/EasyTier/EasyTier/releases/download/v2.7.1/easytier-linux-x86_64-v2.7.1.zip",
+                "aarch64": "https://github.com/EasyTier/EasyTier/releases/download/v2.7.1/easytier-linux-aarch64-v2.7.1.zip",
+                "riscv64": "https://github.com/EasyTier/EasyTier/releases/download/v2.7.1/easytier-linux-riscv64-v2.7.1.zip",
+                "loong64": "https://github.com/EasyTier/EasyTier/releases/download/v2.7.1/easytier-linux-loongarch64-v2.7.1.zip",
+            },
+        },
+    },
+    "easytier-gui-pre-bin": {
+        "file": "easytier_releases.json",
+        "expected": {
+            "version": "2.7.1",
+            "urls": {
+                "x86_64": "https://github.com/EasyTier/EasyTier/releases/download/v2.7.1/easytier-gui_2.7.1_amd64.deb",
+                "aarch64": "https://github.com/EasyTier/EasyTier/releases/download/v2.7.1/easytier-gui_2.7.1_arm64.deb",
+            },
+        },
+    },
+    "easytier-nightly-bin": {
+        "file": "easytier_nightly_release.json",
+        "expected": {
+            "version": "2.7.1.r20261205.d6a1b6d",
+            "urls": {
+                "x86_64": "https://github.com/EasyTier/EasyTier/releases/download/nightly/easytier-linux-x86_64-v2.7.1.zip",
+                "aarch64": "https://github.com/EasyTier/EasyTier/releases/download/nightly/easytier-linux-aarch64-v2.7.1.zip",
+                "riscv64": "https://github.com/EasyTier/EasyTier/releases/download/nightly/easytier-linux-riscv64-v2.7.1.zip",
+                "loong64": "https://github.com/EasyTier/EasyTier/releases/download/nightly/easytier-linux-loongarch64-v2.7.1.zip",
+            },
+        },
+    },
+    "easytier-gui-nightly-bin": {
+        "file": "easytier_nightly_release.json",
+        "expected": {
+            "version": "2.7.1.r20261205.d6a1b6d",
+            "urls": {
+                "x86_64": "https://github.com/EasyTier/EasyTier/releases/download/nightly/easytier-gui_2.7.1_amd64.deb",
+                "aarch64": "https://github.com/EasyTier/EasyTier/releases/download/nightly/easytier-gui_2.7.1_arm64.deb",
+            },
+        },
+    },
 }
 
 

@@ -6,6 +6,7 @@ urls 指向同一次发布（固定 tag 的每日覆盖发布尤其依赖这点�
 """
 
 import asyncio
+import fnmatch
 import json
 import logging
 import os
@@ -41,7 +42,11 @@ class GithubReleaseService:
 
     def _release_url(self, github: GithubSourceConfig) -> str:
         base: str = f"{_GITHUB_API}/repos/{github.repo}/releases"
-        return f"{base}/tags/{github.tag}" if github.tag else f"{base}/latest"
+        if github.tag:
+            return f"{base}/tags/{github.tag}"
+        if github.prerelease:
+            return f"{base}?per_page=30"
+        return f"{base}/latest"
 
     def _headers(self) -> dict[str, str]:
         headers: dict[str, str] = dict(_GITHUB_HEADERS)
@@ -110,6 +115,8 @@ class GithubReleaseService:
                     except json.JSONDecodeError:
                         logger.error("  GitHub 回退: release 响应不是合法 JSON")
                         return None
+                    if github.prerelease and isinstance(data, list):
+                        return _select_prerelease(data, github.exclude_tags)
                     return data if isinstance(data, dict) else None
                 if response.status_code not in _RETRYABLE_STATUS:
                     if response.status_code == 403:
@@ -161,7 +168,9 @@ def _extract_asset_urls(
 ) -> dict[str, str]:
     """按架构把 asset 规则映射到 ``browser_download_url``。
 
-    规则以 ``*`` 开头为后缀匹配，否则精确匹配文件名；同一架构只取首个命中。
+    规则含通配符（``*`` ``?`` ``[``）按 fnmatch 整名匹配（``*x86_64.tar.gz`` 即后缀匹配，
+    ``easytier-linux-x86_64-v*.zip`` 可跳过文件名中的版本号），否则精确匹配文件名；
+    同一架构只取首个命中。
     """
     raw_assets: Any = release.get("assets")
     if not isinstance(raw_assets, list):
@@ -178,8 +187,26 @@ def _extract_asset_urls(
     urls: dict[str, str] = {}
     for arch, pattern in assets.items():
         for name, url in names.items():
-            hit: bool = name.endswith(pattern[1:]) if pattern.startswith("*") else name == pattern
+            hit: bool = (
+                fnmatch.fnmatchcase(name, pattern)
+                if any(c in pattern for c in "*?[")
+                else name == pattern
+            )
             if hit:
                 urls[arch] = url
                 break
     return urls
+
+
+def _select_prerelease(releases: list[Any], exclude_tags: list[str]) -> dict[str, Any] | None:
+    """从 releases 列表（新到旧）取首个预发布：prerelease=true、非 draft、tag 不在排除表。"""
+    for item in releases:
+        if (
+            isinstance(item, dict)
+            and item.get("prerelease") is True
+            and not item.get("draft")
+            and item.get("tag_name") not in exclude_tags
+        ):
+            return item
+    logger.error("  GitHub 回退: releases 列表中没有符合条件的预发布")
+    return None

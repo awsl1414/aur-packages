@@ -30,7 +30,9 @@ src/aur_auto_update/
 `hashes` / `hashes_expected`。
 
 **GitHub 回退**：`config.yaml` 中配置了 `github` 段的包，在 metadata 请求失败时改用本地
-GitHub release 解析获取版本与下载链接；`GITHUB_TOKEN` 从环境变量读取。未配置 `github` 的包
+GitHub release 解析获取版本与下载链接；`GITHUB_TOKEN` 从环境变量读取。`github` 段支持固定 `tag`、
+`prerelease`（取列表中最新预发布，可用 `exclude_tags` 排除滚动 tag）以及从 release 正文
+（`version.source: body`）取版本，详见 `docs/adding-a-package.md`。未配置 `github` 的包
 在 metadata 失败时直接跳过。哪些包配置了该段，以 `config.yaml` 为准。
 
 > 契约约束：客户端要求响应**必须**含 `download_urls` 字段（缺失视为响应契约

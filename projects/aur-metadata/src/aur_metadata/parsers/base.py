@@ -45,7 +45,7 @@ class BaseParser(ABC):
     def __init__(self, app_config: AppConfig) -> None:
         # 本次响应的解析缓存：按 response_data 身份键控
         self._cached_response: str | None = None
-        self._cached_data: dict[str, Any] | None = None
+        self._cached_data: Any = None
         self._app_config = app_config
 
     @staticmethod
@@ -103,26 +103,28 @@ class BaseParser(ABC):
             logger.warning("%s: 不支持的架构 %s", type(self).__name__, arch_value)
         return key
 
-    def _parse_json_dict(self, response_data: str) -> dict[str, Any] | None:
-        """解析 JSON 响应为 dict 并按 ``response_data`` 缓存。
+    def _parse_json_value(self, response_data: str) -> Any:
+        """解析 JSON 响应（任意顶层类型）并按 ``response_data`` 缓存。
 
-        非 dict 结构或解析失败返回 None。``response_data`` 由调用方
-        （PackageService.collect_version）保证为 fetch_text 的 str 结果，
-        无需类型守卫。同一响应在一次采集周期内会被 parse_version 与
-        各架构 parse_url 反复使用，缓存使其只解析一次；跨周期 fetcher
-        返回新的字符串对象，缓存自然失效。
+        解析失败返回 None 并记结构变更日志。GitHub releases 列表接口返回顶层数组，
+        故与只接受 dict 的 ``_parse_json_dict`` 分开。同一响应在一次采集周期内会被
+        parse_version 与各架构 parse_url 反复使用，缓存使其只解析一次；跨周期
+        fetcher 返回新的字符串对象，缓存自然失效。
         """
         if response_data is self._cached_response:
             return self._cached_data
+        data: Any = None
         try:
-            data: Any = json.loads(response_data)
+            data = json.loads(response_data)
         except json.JSONDecodeError:
             self._log_structure_change("响应非合法 JSON", response_data)
-            self._cached_response, self._cached_data = response_data, None
-            return None
-        result: dict[str, Any] | None = data if isinstance(data, dict) else None
-        self._cached_response, self._cached_data = response_data, result
-        return result
+        self._cached_response, self._cached_data = response_data, data
+        return data
+
+    def _parse_json_dict(self, response_data: str) -> dict[str, Any] | None:
+        """解析 JSON 响应为 dict（缓存同 ``_parse_json_value``）；非 dict 返回 None。"""
+        data: Any = self._parse_json_value(response_data)
+        return data if isinstance(data, dict) else None
 
     @abstractmethod
     def parse_version(self, response_data: str) -> str | None:

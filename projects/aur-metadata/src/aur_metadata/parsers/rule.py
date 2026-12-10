@@ -338,7 +338,7 @@ class RuleParser(BaseParser):
                 for match in re.finditer(rule.expr, response_data)
             ]
         elif rule.kind == "jmespath":
-            data: dict[str, Any] | None = self._parse_json_dict(response_data)
+            data: Any = self._parse_json_value(response_data)
             if data is None:
                 return None
             result: Any = jmespath.search(rule.expr, data)

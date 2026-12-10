@@ -208,3 +208,102 @@ async def test_fixed_tag_url(monkeypatch) -> None:
 def test_parsed_release_json_roundtrip() -> None:
     """release JSON 必须能原样序列化（MockTransport 与真实响应同形态）"""
     assert json.loads(json.dumps(_DEB_RELEASE))["tag_name"] == "v5.4.9"
+
+
+# ── 预发布选择与 release 正文取版本（EasyTier pre / nightly 形态）──────────────
+
+_NIGHTLY_BODY: str = (
+    "# EasyTier Nightly\n\n"
+    "Commit: [d6a1b6dc5cd66d6fba2771df81a75519587085f5](https://x/commit/d6a1b6d)\n\n"
+    "## Changes since [v2.7.1](https://x/releases/tag/v2.7.1)\n\n"
+    "Dates are commit dates in UTC, newest first.\n\n"
+    "- 2026-12-05 — fix(proxy): pass peer packets (#2950)\n"
+)
+
+_ET_RELEASES: list[dict[str, Any]] = [
+    {
+        "tag_name": "nightly",
+        "name": "Nightly",
+        "prerelease": True,
+        "draft": False,
+        "body": _NIGHTLY_BODY,
+        "assets": [
+            {"name": "easytier-linux-x86_64-v2.7.1.zip", "browser_download_url": "https://x/nightly-x64"},
+        ],
+    },
+    {
+        "tag_name": "v2.7.1",
+        "name": "v2.7.1",
+        "prerelease": True,
+        "draft": False,
+        "body": "",
+        "assets": [
+            {"name": "easytier-linux-x86_64-v2.7.1.zip", "browser_download_url": "https://x/pre-x64"},
+        ],
+    },
+    {
+        "tag_name": "v2.6.4",
+        "name": "v2.6.4",
+        "prerelease": False,
+        "draft": False,
+        "body": "",
+        "assets": [
+            {"name": "easytier-linux-x86_64-v2.6.4.zip", "browser_download_url": "https://x/stable-x64"},
+        ],
+    },
+]
+
+
+async def test_prerelease_skips_nightly_and_stable() -> None:
+    """prerelease=true + exclude_tags：跳过 nightly，取最新带标记的预发布"""
+    calls: list[httpx.Request] = []
+    service = _service(_ET_RELEASES, calls=calls)  # type: ignore[arg-type]
+    github = GithubSourceConfig.model_validate(
+        {
+            "repo": "EasyTier/EasyTier",
+            "prerelease": True,
+            "exclude_tags": ["nightly"],
+            "version": {"source": "tag_name", "regex": r"^v(\d+\.\d+\.\d+)$", "group": 1},
+            "assets": {"x86_64": "*linux-x86_64-v2.7.1.zip"},
+        }
+    )
+    parsed = await service.fetch(_pkg(github))
+    assert parsed is not None
+    assert parsed.version == "2.7.1"
+    assert parsed.urls == {"x86_64": "https://x/pre-x64"}
+    assert "/releases?per_page=30" in str(calls[0].url)
+
+
+async def test_nightly_version_from_body() -> None:
+    """固定 tag nightly：版本取自 release 正文（基准版本 + 日期 + 短哈希）"""
+    service = _service(_ET_RELEASES[0])
+    github = GithubSourceConfig.model_validate(
+        {
+            "repo": "EasyTier/EasyTier",
+            "tag": "nightly",
+            "version": {
+                "source": "body",
+                "regex": r"(?s)Commit: \[([0-9a-f]{7})[0-9a-f]*\].*?Changes since \[v(\d+\.\d+\.\d+)\].*?\n- (\d{4})-(\d{2})-(\d{2}) ",
+                "template": "{1}.r{2}{3}{4}.{0}",
+            },
+            "assets": {"x86_64": "*linux-x86_64-v2.7.1.zip"},
+        }
+    )
+    parsed = await service.fetch(_pkg(github))
+    assert parsed is not None
+    assert parsed.version == "2.7.1.r20261205.d6a1b6d"
+
+
+def test_prerelease_and_tag_mutually_exclusive() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="互斥"):
+        GithubSourceConfig.model_validate(
+            {
+                "repo": "o/r",
+                "tag": "x",
+                "prerelease": True,
+                "version": {"regex": r"(.+)", "group": 1},
+                "assets": {"x86_64": "*"},
+            }
+        )

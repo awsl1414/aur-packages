@@ -200,6 +200,36 @@ def test_jmespath_invalid_json() -> None:
     assert RuleParser(_APP_CONFIG, version=rule).parse_version("{not json") is None
 
 
+def test_jmespath_top_level_array() -> None:
+    """GitHub releases 列表接口顶层是数组：选择器按序取首个非 nightly 的预发布"""
+    payload = json.dumps(
+        [
+            {"tag_name": "nightly", "prerelease": True, "draft": False},
+            {"tag_name": "v2.7.1", "prerelease": True, "draft": False},
+            {"tag_name": "v2.6.4", "prerelease": False, "draft": False},
+        ]
+    )
+    rule = {
+        "kind": "jmespath",
+        "expr": "[?prerelease && !draft && tag_name != 'nightly'] | [0].tag_name",
+        "regex": r"^v(\d+\.\d+\.\d+)$",
+        "group": 1,
+    }
+    assert RuleParser(_APP_CONFIG, version=rule).parse_version(payload) == "2.7.1"
+
+
+def test_jmespath_top_level_array_shares_single_parse() -> None:
+    """顶层数组同样走缓存：version 与 url 规则对同一响应只解析一次"""
+    payload = json.dumps([{"v": "1.0", "u": "https://x/a.zip"}])
+    parser = RuleParser(
+        _APP_CONFIG,
+        version={"kind": "jmespath", "expr": "[0].v"},
+        url={"any": {"kind": "jmespath", "expr": "[0].u"}},
+    )
+    assert parser.parse_version(payload) == "1.0"
+    assert parser.parse_url("any", payload) == "https://x/a.zip"
+
+
 def test_re_kind_without_match() -> None:
     rule = {"kind": "re", "expr": r"nomatch\d+"}
     assert RuleParser(_APP_CONFIG, version=rule).parse_version("nothing") is None
