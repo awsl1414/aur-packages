@@ -7,7 +7,7 @@
 _pkgname=linuxqq
 pkgname=linuxqq-nt
 install=linuxqq-nt.install
-pkgver=3.2.36_55173
+pkgver=3.2.36_55723
 pkgrel=1
 epoch=6
 pkgdesc="New Linux QQ based on Electron"
@@ -21,14 +21,14 @@ makedepends=('python')
 optdepends=('libappindicator-gtk3: System tray support'
             'gjs: Screen sharing support')
 source=("${_pkgname}.sh" "linuxqq-get-url.sh")
-source_x86_64=("https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_amd64_01.deb")
-source_aarch64=("https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_arm64_01.deb")
-source_loong64=("https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_loongarch64_01.deb")
+source_x86_64=("https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.38/release/1f13231a/QQ_3.2.36_261216_amd64_01.deb")
+source_aarch64=("https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.38/release/1f13231a/QQ_3.2.36_261216_arm64_01.deb")
+source_loong64=("https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.38/release/1f13231a/QQ_3.2.36_261216_loongarch64_01.deb")
 b2sums=('714b68e91bdb5a24b5d92e9dd94490b32e0fb136de840fc87331f91ec5517db491c49dcf3f376083f4be79ed9da8795f60c0de34fb95ea868ae6130004b02991'
          '39616ffff3e8a9466f4920efeff846609860337ff013f025e961ec0a90e0a7618ebc3cc29260294566507192fbbea988317f7f20753c5215d99b354f2feb46a7')
-b2sums_x86_64=('fee15867ecf6df905bd029e827658f55d0e4841fc44facbe071d37d7afa305ea925b87f64bc447c21adf7b6e580e06d753877566ee29fca6f311d8296bb7abfd')
-b2sums_aarch64=('10aa4b08db9ec5c5d57ad95d3b3921a9db07d02d709293f67ff5b16f5ec228984cd1cecbe231e4a54bbae19be346b90ee08fb8fe2455f377079c1593e5a9f42b')
-b2sums_loong64=('a3cd2f546f7951384e008d33b7664969ff63b753019946ecbff74394047d1011cf06d25336d7e39961d0496d2012bfed533e9bf033965a9b82970d4ff814efd1')
+b2sums_x86_64=('24b4bf57f747659b3c96ed369d664e11976231f59a54da9bc68832baf1e015946a87d991b3696ae05e9fb96c4080a868a775102914408486d01494477b2823a1')
+b2sums_aarch64=('f17953af6f789dcf88cd0b27ce10fc82620122e68f6ea611fa76d9c8c14627524b83400536fe0c77b265e3fde47e1637d6b00168dea7d62b266aa7e31e2c7cfc')
+b2sums_loong64=('25d47dbff915953f21fc0a3817f2c4e77ad290203d916be7c8be215e830c9b0cb3b6c25d657092ac4918c038a05de5630418fbe2ab21979916a45d1742f7d338')
 options=('!strip' '!debug')
 
 export _linuxqq_dlagent_script="${startdir}/linuxqq-get-url.sh"
