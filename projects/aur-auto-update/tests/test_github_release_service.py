@@ -294,6 +294,43 @@ async def test_nightly_version_from_body() -> None:
     assert parsed.version == "2.7.1.r20261205.d6a1b6d"
 
 
+async def test_prerelease_exclude_tags_wildcard() -> None:
+    """exclude_tags 支持 fnmatch 通配，可永久排除 nnlm-* 等非客户端预发布标签"""
+    releases = [
+        {
+            "tag_name": "nnlm-2026.12.20",
+            "prerelease": True,
+            "draft": False,
+            "assets": [],
+        },
+        {
+            "tag_name": "v0.7.19",
+            "prerelease": True,
+            "draft": False,
+            "assets": [
+                {
+                    "name": "wowtype_0.7.19_ubuntu24.04_amd64.deb",
+                    "browser_download_url": "https://x/wowtype-amd64.deb",
+                },
+            ],
+        },
+    ]
+    service = _service(releases)
+    github = GithubSourceConfig.model_validate(
+        {
+            "repo": "Gloridust/WowType",
+            "prerelease": True,
+            "exclude_tags": ["nnlm-*"],
+            "version": {"source": "tag_name", "regex": r"^v(\d+\.\d+\.\d+)$", "group": 1},
+            "assets": {"x86_64": "wowtype_*_ubuntu24.04_amd64.deb"},
+        }
+    )
+    parsed = await service.fetch(_pkg(github))
+    assert parsed is not None
+    assert parsed.version == "0.7.19"
+    assert parsed.urls == {"x86_64": "https://x/wowtype-amd64.deb"}
+
+
 def test_prerelease_and_tag_mutually_exclusive() -> None:
     import pytest
 

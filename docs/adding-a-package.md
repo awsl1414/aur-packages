@@ -55,7 +55,7 @@
 | `repo` | ✓ | `owner/repo` |
 | `tag` | — | 固定 release tag；留空则用 `/releases/latest`（`prerelease: true` 时改取 releases 列表） |
 | `prerelease` | — | `true`：取 releases 列表中最新的 `prerelease=true` 且非 draft 的发布，与 `tag` 互斥 |
-| `exclude_tags` | — | 仅配合 `prerelease`，列表中的 tag 不参与选择（如滚动的 `nightly`） |
+| `exclude_tags` | — | 仅配合 `prerelease`，匹配该列表中精确 tag 或 fnmatch 通配（如 `nightly`、`nnlm-*`）的发布不参与选择 |
 | `version` | ✓ | 版本提取规则（表或表数组）。`source` 为 `tag_name`/`name`/`body`（release 正文），`regex` 提取，`group` 取捕获组或 `template` 拼接；多条规则按序 fallback |
 | `assets` | ✓ | 架构 → asset 匹配规则。含通配符（`*` `?` `[`）按 fnmatch 整名匹配（`*x86_64.tar.gz` 即后缀匹配，`app-*-amd64.deb` 可跳过文件名里的版本号），否则精确匹配文件名；键须覆盖 `arch` 清单 |
 

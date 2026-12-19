@@ -238,6 +238,16 @@ _SOURCES: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "wowtype-pre-bin": {
+        "file": "wowtype_releases.json",
+        "expected": {
+            "version": "0.7.19",
+            "urls": {
+                "x86_64": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_ubuntu24.04_amd64.deb",
+                "aarch64": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_ubuntu24.04_arm64.deb",
+            },
+        },
+    },
 }
 
 
