@@ -9,17 +9,14 @@ arch=('x86_64')
 url="https://qingjian.app"
 license=('GPL-3.0-or-later')
 # gcc-libs：lib/qingjian.so 的 NEEDED 含 libstdc++.so.6 / libgcc_s.so.1（ldd 实测）
-# 设置程序自己画界面（bamboo-slip / cosmic-text），不读 fontconfig，只按上游写死的
-# 路径清单找字体。清单里 Arch 可命中的界面字体只有 noto-fonts 的 NotoSans-Regular，
-# 中文只有 noto-fonts-cjk 的 NotoSansCJK-Regular——两头都缺时设置程序直接以
-# Render(NoUiFont) 退出，缺中文时整个界面是豆腐块（下拉里的语言名也一起消失）。
-# 字体由程序按绝对路径打开，不出现在 NEEDED 里，namcap 会报 "may not be needed"，
-# 属预期误报。
+# 设置程序使用内置渲染引擎（bamboo-slip / cosmic-text），不读取 fontconfig，仅按固定路径
+# 加载字体；Arch 下界面字体与中文分别对应 noto-fonts（NotoSans-Regular）与 noto-fonts-cjk
+# （NotoSansCJK-Regular）。缺少界面字体时会以 Render(NoUiFont) 退出，缺少中文字体时无法渲染
+# 中文字符。因直接按绝对路径打开，ldd/NEEDED 中不体现，namcap 提示属预期行为。
 depends=('fcitx5' 'openssl-3' 'gcc-libs' 'glibc' 'hicolor-icon-theme'
          'noto-fonts' 'noto-fonts-cjk')
-# 设置程序的图形界面在运行时 dlopen X11 / Wayland 库，不出现在 NEEDED 中；
-# 无图形会话时它也不需要，故作为可选依赖。候选窗口的 emoji 同样按写死路径加载
-# （/usr/share/fonts/noto/NotoColorEmoji.ttf），缺了显示成方块
+# 设置程序运行时 dlopen X11 / Wayland 库，无图形会话时非必需，故列为 optdepends；
+# 候选窗彩色 Emoji 按固定路径 /usr/share/fonts/noto/NotoColorEmoji.ttf 加载。
 optdepends=('libx11: X11 settings window'
             'libxcursor: X11 cursor themes'
             'libxi: X11 input device handling'
