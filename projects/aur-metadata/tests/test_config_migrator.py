@@ -157,3 +157,47 @@ async def test_migrate_readds_soft_disabled_orphan_keeping_enabled(
     pkg = await Package.get(name="legacy")
     assert pkg.enabled is False
     assert pkg.fetch_url == "https://example.com/config.json"
+
+
+async def test_migrate_rejects_duplicate_names(
+    db: None, make_package: Any
+) -> None:
+    orphan = await make_package(name="legacy", enabled=True)
+
+    with pytest.raises(ValueError, match="重名"):
+        await migrate_packages_config([_cfg("dup"), _cfg("dup")], prune=True)
+
+    await orphan.refresh_from_db()
+    assert orphan.enabled is True
+    assert await Package.filter(name="dup").exists() is False
+
+
+def test_cli_migrate_end_to_end(tmp_path: Any, capsys: pytest.CaptureFixture[str]) -> None:
+    """CLI `_migrate` 端到端验证：dry-run → 软禁用 → prune 硬删除。"""
+    from aur_metadata.cli import _migrate
+    from tests.fakes import make_app_config
+
+    db_path = tmp_path / "migrate.db"
+    base_cfg = make_app_config()
+    cfg = base_cfg.__class__(
+        server=base_cfg.server,
+        http=base_cfg.http,
+        qq=base_cfg.qq,
+        database=base_cfg.database.__class__(sqlite_path=db_path),
+        scheduler=base_cfg.scheduler,
+        github=base_cfg.github,
+        notifications=base_cfg.notifications,
+    )
+
+    assert _migrate(cfg, [_cfg("a"), _cfg("b")], prune=False, dry_run=False) == 0
+    assert "新增 2 个" in capsys.readouterr().out
+
+    assert _migrate(cfg, [_cfg("a")], prune=False, dry_run=True) == 0
+    assert "[dry-run]" in capsys.readouterr().out
+
+    assert _migrate(cfg, [_cfg("a")], prune=False, dry_run=False) == 0
+    assert "禁用孤儿 1 个['b']" in capsys.readouterr().out
+
+    assert _migrate(cfg, [_cfg("a")], prune=True, dry_run=False) == 0
+    assert "删除孤儿 1 个['b']" in capsys.readouterr().out
+

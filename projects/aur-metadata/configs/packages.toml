@@ -3,7 +3,8 @@
 # 启动时与 packages 表同步：按 name upsert 定义字段（parser_type / fetch_url /
 # archs / parser_config / schedule_* / description / compute_hashes）；enabled 仅对新增包生效，
 # 已有包的启停属运行期运维操作（改表 + POST /api/v1/packages/reload）。
-# 从本文件删除的包不会自动删行（避免级联清掉采集历史），仅启动时告警。
+# 从本文件删除的包在启动时会由 config_migrator 自动软禁用（enabled = 0，保留采集历史）；
+# 确认不再保留历史时可执行 `aur-metadata migrate --prune` 硬删除。
 #
 # 字段说明：
 # - name / parser_type / fetch_url / archs 必填；parser_type 须已在

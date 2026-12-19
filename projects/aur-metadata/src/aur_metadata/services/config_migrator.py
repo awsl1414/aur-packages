@@ -46,25 +46,32 @@ def format_report(report: MigrationReport) -> str:
     )
 
 
-async def migrate_packages_config(
-    packages: list[PackageConfig],
+def _index_configs(packages: list[PackageConfig]) -> dict[str, PackageConfig]:
+    """按 name 建索引，显式拦截重名条目（避免字典推导静默覆盖引发误删）。"""
+    config_by_name: dict[str, PackageConfig] = {}
+    duplicates: list[str] = []
+    for cfg in packages:
+        if cfg.name in config_by_name:
+            duplicates.append(cfg.name)
+            continue
+        config_by_name[cfg.name] = cfg
+    if duplicates:
+        raise ValueError(f"包配置存在重名条目：{sorted(set(duplicates))}")
+    return config_by_name
+
+
+async def _run_migration(
+    config_by_name: dict[str, PackageConfig],
     *,
-    prune: bool = False,
-    dry_run: bool = False,
+    prune: bool,
+    dry_run: bool,
 ) -> MigrationReport:
-    """将 ``packages`` 表对齐到最新 ``packages.toml`` 配置。
-
-    写库路径包在单事务内执行，任一步失败整体回滚；无变化的行跳过写入，
-    避免幂等重跑污染 ``updated_at``。
-    """
-    _validate(packages)
-
-    config_by_name: dict[str, PackageConfig] = {cfg.name: cfg for cfg in packages}
     existing_by_name: dict[str, Package] = {
         pkg.name: pkg for pkg in await Package.all()
     }
 
     created: list[str] = []
+    to_create: list[tuple[PackageConfig, dict[str, Any]]] = []
     updated: list[str] = []
     to_update: list[tuple[Package, dict[str, Any]]] = []
 
@@ -73,6 +80,7 @@ async def migrate_packages_config(
         existing: Package | None = existing_by_name.get(name)
         if existing is None:
             created.append(name)
+            to_create.append((cfg, fields))
             continue
         changed_fields: dict[str, Any] = {
             key: value for key, value in fields.items() if getattr(existing, key) != value
@@ -98,24 +106,20 @@ async def migrate_packages_config(
                 disabled.append(name)
 
     if not dry_run:
-        async with in_transaction():
-            for name in created:
-                cfg = config_by_name[name]
-                await Package.create(
-                    name=name, enabled=cfg.enabled, **_definition_fields(cfg)
-                )
-            for existing, changed_fields in to_update:
-                for key, value in changed_fields.items():
-                    setattr(existing, key, value)
-                await existing.save()
-            if prune and pruned:
-                await Package.filter(name__in=pruned).delete()
-            elif to_disable:
-                for pkg in to_disable:
-                    pkg.enabled = False
-                    await pkg.save()
+        for cfg, fields in to_create:
+            await Package.create(name=cfg.name, enabled=cfg.enabled, **fields)
+        for existing, changed_fields in to_update:
+            for key, value in changed_fields.items():
+                setattr(existing, key, value)
+            await existing.save()
+        if prune and pruned:
+            await Package.filter(name__in=pruned).delete()
+        elif to_disable:
+            for pkg in to_disable:
+                pkg.enabled = False
+                await pkg.save()
 
-    report = MigrationReport(
+    return MigrationReport(
         created=created,
         updated=updated,
         disabled=disabled,
@@ -124,17 +128,38 @@ async def migrate_packages_config(
         dry_run=dry_run,
     )
 
-    if disabled:
+
+async def migrate_packages_config(
+    packages: list[PackageConfig],
+    *,
+    prune: bool = False,
+    dry_run: bool = False,
+) -> MigrationReport:
+    """将 ``packages`` 表对齐到最新 ``packages.toml`` 配置。
+
+    写库路径的读取与写入包在单事务内执行，任一步失败整体回滚；无变化的行
+    跳过写入，避免幂等重跑污染 ``updated_at``。
+    """
+    _validate(packages)
+    config_by_name: dict[str, PackageConfig] = _index_configs(packages)
+
+    if dry_run:
+        report = await _run_migration(config_by_name, prune=prune, dry_run=True)
+    else:
+        async with in_transaction():
+            report = await _run_migration(config_by_name, prune=prune, dry_run=False)
+
+    if report.disabled:
         verb = "将禁用" if dry_run else "已禁用"
         logger.warning(
             "以下包不在 packages.toml 中，%s（保留历史快照；确认删除请执行 "
             "aur-metadata migrate --prune）：%s",
             verb,
-            disabled,
+            report.disabled,
         )
-    if pruned:
+    if report.pruned:
         verb = "将删除" if dry_run else "已删除"
-        logger.warning("以下孤儿包%s（含采集历史）：%s", verb, pruned)
+        logger.warning("以下孤儿包%s（含采集历史）：%s", verb, report.pruned)
 
     logger.info(format_report(report))
     return report
