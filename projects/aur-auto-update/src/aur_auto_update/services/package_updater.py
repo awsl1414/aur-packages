@@ -480,6 +480,139 @@ class PackageUpdater:
         """PKGBUILD 字段的架构后缀：``any`` 用非架构特定字段（``source=()``），返回 None。"""
         return None if arch_value == ArchEnum.ANY.value else arch_value
 
+    @staticmethod
+    def _has_multi_source(
+        editor: PKGBUILDEditor, supported_archs: list[ArchEnum]
+    ) -> bool:
+        """任一受支持架构在 PKGBUILD 中声明了多个远程源条目时返回 True。"""
+        pkgver = editor.get_pkgver()
+        pkgrel = editor.get_pkgrel()
+        for arch in supported_archs:
+            field_arch = PackageUpdater._field_arch(arch.value)
+            try:
+                remotes = editor.get_remote_source_urls(
+                    arch=field_arch, pkgver=pkgver, pkgrel=pkgrel
+                )
+            except ValueError:
+                entries = editor.get_source_entries(arch=field_arch)
+                return len(entries) > 1
+            if len(remotes) > 1:
+                return True
+        return False
+
+    async def _resolve_multi_source_checksums(
+        self,
+        editor: PKGBUILDEditor,
+        parsed: ParsedPackage,
+        supported_archs: list[ArchEnum],
+        package_name: str,
+        new_version: str,
+        hash_algorithm: str,
+        verify_only: bool = False,
+    ) -> tuple[dict[str, list[str]], bool]:
+        """为多远程源架构计算全部条目的校验和数组（与 ``source_<arch>`` 下标对齐）。
+
+        - 展开 PKGBUILD 顶层变量及 ``pkgver`` / ``pkgrel`` / ``CARCH``；
+        - 若某条目展开后与 ``parsed.urls[arch]`` 一致且服务端已提供生效算法哈希，直接复用；
+        - 其余远程条目经 ``self.downloader.download_all`` 并行下载并本地计算；
+        - 本地源条目（若混排在同一数组）保留原有校验和。
+        """
+        download_dir = self.pkgbuild_root / "downloads"
+        result_lists: dict[str, list[str]] = {}
+        downloads: dict[str, tuple[str, Path]] = {}
+        pending: dict[str, tuple[str, int]] = {}
+
+        for arch in supported_archs:
+            arch_value = arch.value
+            field_arch = self._field_arch(arch_value)
+            entries = editor.get_source_entries(arch=field_arch)
+            existing_sums = editor.get_checksums(
+                arch=field_arch, hash_algorithm=hash_algorithm
+            )
+            checksum_list = [
+                existing_sums[i] if i < len(existing_sums) else ""
+                for i in range(len(entries))
+            ]
+            result_lists[arch_value] = checksum_list
+
+            try:
+                remotes = editor.get_remote_source_urls(
+                    arch=field_arch, pkgver=new_version, pkgrel=1
+                )
+            except ValueError as e:
+                logger.error("  %s 架构解析多源 URL 失败: %s", arch_value, e)
+                if not verify_only:
+                    return {}, False
+                continue
+
+            server_url = parsed.urls.get(arch_value)
+            server_hash = parsed.hashes.get(arch_value, {}).get(hash_algorithm)
+            for idx, url in remotes:
+                if server_hash and server_url and url == server_url:
+                    checksum_list[idx] = server_hash
+                    continue
+                key = f"{arch_value}#{idx}"
+                filename = generate_download_filename(
+                    f"{package_name}-{idx}",
+                    new_version,
+                    arch_value,
+                    url,
+                    default_extension=".deb",
+                )
+                downloads[key] = (url, download_dir / filename)
+                pending[key] = (arch_value, idx)
+
+        if downloads:
+            download_results = await self.downloader.download_all(downloads)
+            failed_keys: list[str] = []
+            for key, dl_result in download_results.items():
+                arch_value, idx = pending[key]
+                if not dl_result.success or dl_result.file_path is None:
+                    msg = dl_result.error or "文件路径为空"
+                    if verify_only:
+                        logger.warning("  %s 源 #%d 下载失败: %s", arch_value, idx, msg)
+                    else:
+                        logger.error("  %s 源 #%d 下载失败: %s", arch_value, idx, msg)
+                        failed_keys.append(key)
+                    continue
+                checksum = await self._calculate_checksum(
+                    dl_result.file_path, hash_algorithm
+                )
+                result_lists[arch_value][idx] = checksum
+            if failed_keys and not verify_only:
+                return {}, False
+
+        if not verify_only:
+            for arch_value, sums in result_lists.items():
+                if not sums or any(not s for s in sums):
+                    logger.error("  %s 架构存在未取得校验和的源条目", arch_value)
+                    return {}, False
+
+        return result_lists, True
+
+    def _diff_checksum_lists(
+        self,
+        editor: PKGBUILDEditor,
+        supported_archs: list[ArchEnum],
+        new_checksums: dict[str, list[str]],
+        hash_algorithm: str,
+    ) -> list[str]:
+        """比较校验和数组与 PKGBUILD 现值，返回发生变化的架构。"""
+        changed: list[str] = []
+        for arch in supported_archs:
+            new_list = new_checksums.get(arch.value)
+            if new_list is None:
+                continue
+            current_list = editor.get_checksums(
+                arch=self._field_arch(arch.value), hash_algorithm=hash_algorithm
+            )
+            if current_list == new_list:
+                logger.info("  %s 架构的文件哈希未变化", arch.value)
+                continue
+            logger.info("  检测到 %s 架构的文件哈希已变化", arch.value)
+            changed.append(arch.value)
+        return changed
+
     def _diff_checksums(
         self,
         editor: PKGBUILDEditor,
@@ -539,6 +672,8 @@ class PackageUpdater:
             editor: update_package 已创建好的 PKGBUILDEditor，函数结束时不会
                 自动 save——只在哈希发生变化时由本方法显式 save。
         """
+        is_multi = self._has_multi_source(editor, supported_archs)
+
         if version_comparison < 0:
             # 当前版本 > 新版本：版本降级
             logger.info(
@@ -547,24 +682,68 @@ class PackageUpdater:
             logger.info("  说明: 当前包版本较新，无需降级")
 
             logger.info("  注意: 将校验远端文件...")
-            checksums, _ = await self._get_checksums(
-                parsed,
-                supported_archs,
-                package_name,
-                new_version,
-                hash_algorithm,
-                verify_only=True,
-            )
-            if not checksums:
-                logger.error("  错误: 降级校验失败，所有架构均未拿到校验和")
-                return False
-
-            self._diff_checksums(editor, supported_archs, checksums, hash_algorithm)
+            if is_multi:
+                multi_sums, _ = await self._resolve_multi_source_checksums(
+                    editor,
+                    parsed,
+                    supported_archs,
+                    package_name,
+                    new_version,
+                    hash_algorithm,
+                    verify_only=True,
+                )
+                if not any(any(s for s in sums) for sums in multi_sums.values()):
+                    logger.error("  错误: 降级校验失败，所有架构均未拿到校验和")
+                    return False
+                self._diff_checksum_lists(
+                    editor, supported_archs, multi_sums, hash_algorithm
+                )
+            else:
+                checksums, _ = await self._get_checksums(
+                    parsed,
+                    supported_archs,
+                    package_name,
+                    new_version,
+                    hash_algorithm,
+                    verify_only=True,
+                )
+                if not checksums:
+                    logger.error("  错误: 降级校验失败，所有架构均未拿到校验和")
+                    return False
+                self._diff_checksums(editor, supported_archs, checksums, hash_algorithm)
             logger.info("  包 %s 验证完成（未更新 PKGBUILD）", package_name)
             return True
 
         # 当前版本 = 新版本：检查哈希变化
         logger.info("  版本未变化，检查文件哈希是否变化...")
+
+        if is_multi:
+            multi_sums, success = await self._resolve_multi_source_checksums(
+                editor,
+                parsed,
+                supported_archs,
+                package_name,
+                new_version,
+                hash_algorithm,
+            )
+            if not success:
+                return False
+            if not self._diff_checksum_lists(
+                editor, supported_archs, multi_sums, hash_algorithm
+            ):
+                logger.info("  所有架构的文件哈希均未变化，无需更新")
+                return True
+            current_pkgrel = editor.get_pkgrel()
+            new_pkgrel = current_pkgrel + 1
+            logger.info("  pkgrel: %d → %d", current_pkgrel, new_pkgrel)
+            editor.update_pkgrel(new_pkgrel)
+            for arch_value, sums in multi_sums.items():
+                editor.update_checksums(
+                    sums, hash_algorithm, arch=self._field_arch(arch_value)
+                )
+            editor.save()
+            logger.info("  包 %s 的 pkgrel 已更新（版本未变但哈希已变）", package_name)
+            return True
 
         new_checksums, success = await self._get_checksums(
             parsed,
@@ -621,6 +800,29 @@ class PackageUpdater:
         """
         logger.info("  3. 下载安装包并计算校验和...")
         logger.info("  支持的架构: %s", [arch.value for arch in supported_archs])
+
+        if self._has_multi_source(editor, supported_archs):
+            multi_sums, success = await self._resolve_multi_source_checksums(
+                editor,
+                parsed,
+                supported_archs,
+                package_name,
+                new_version,
+                hash_algorithm,
+            )
+            if not success:
+                return False
+            logger.info("  4. 更新 PKGBUILD 版本和校验和...")
+            editor.update_pkgver(new_version)
+            editor.update_pkgrel(1)
+            for arch_value, sums in multi_sums.items():
+                editor.update_checksums(
+                    sums, hash_algorithm, arch=self._field_arch(arch_value)
+                )
+            editor.save()
+            logger.info("  5. PKGBUILD 已更新")
+            logger.info("包 %s 更新完成!", package_name)
+            return True
 
         # 下载安装包并计算校验和
         checksums, success = await self._get_checksums(
