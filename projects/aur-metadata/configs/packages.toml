@@ -399,3 +399,28 @@ expr = "assets[?starts_with(name, 'easytier-gui_') && ends_with(name, '_amd64.de
 [packages.parser_config.url.aarch64]
 kind = "jmespath"
 expr = "assets[?starts_with(name, 'easytier-gui_') && ends_with(name, '_arm64.deb')].browser_download_url | [0]"
+
+# WowType Pre-release：上游同时发稳定版、v* Pre-release 与 nnlm-* 模型 Pre-release，
+# 选择器须用 starts_with(tag_name, 'v') 排除模型标签，仅追踪客户端版本。
+# 选用 ubuntu24.04 deb，覆盖 x86_64 (amd64) 与 aarch64 (arm64)。
+[[packages]]
+name = "wowtype-pre-bin"
+parser_type = "rule"
+fetch_url = "https://api.github.com/repos/Gloridust/WowType/releases?per_page=30"
+archs = ["x86_64", "aarch64"]
+interval_seconds = 14400
+compute_hashes = false
+
+[packages.parser_config.version]
+kind = "jmespath"
+expr = "[?prerelease && !draft && starts_with(tag_name, 'v')] | [0].tag_name"
+regex = '^v(\d+\.\d+\.\d+)$'
+group = 1
+
+[packages.parser_config.url.x86_64]
+kind = "jmespath"
+expr = "[?prerelease && !draft && starts_with(tag_name, 'v')] | [0].assets[?starts_with(name, 'wowtype_') && ends_with(name, '_ubuntu24.04_amd64.deb')].browser_download_url | [0]"
+
+[packages.parser_config.url.aarch64]
+kind = "jmespath"
+expr = "[?prerelease && !draft && starts_with(tag_name, 'v')] | [0].assets[?starts_with(name, 'wowtype_') && ends_with(name, '_ubuntu24.04_arm64.deb')].browser_download_url | [0]"

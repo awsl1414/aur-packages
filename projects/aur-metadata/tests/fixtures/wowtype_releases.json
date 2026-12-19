@@ -1,0 +1,414 @@
+[
+  {
+    "tag_name": "v0.7.19",
+    "name": "WowType v0.7.19",
+    "prerelease": true,
+    "draft": false,
+    "assets": [
+      {
+        "name": "RELEASE-NOTES.md",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/RELEASE-NOTES.md"
+      },
+      {
+        "name": "SHA256SUMS",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/SHA256SUMS"
+      },
+      {
+        "name": "wowtype-0.7.19-1-x86_64.pkg.tar.zst",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype-0.7.19-1-x86_64.pkg.tar.zst"
+      },
+      {
+        "name": "wowtype-0.7.19-1.fc43.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype-0.7.19-1.fc43.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.19-1.fc43.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype-0.7.19-1.fc43.x86_64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.19-1.fc44.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype-0.7.19-1.fc44.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.19-1.fc44.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype-0.7.19-1.fc44.x86_64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.19-1.fc45.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype-0.7.19-1.fc45.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.19-1.fc45.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype-0.7.19-1.fc45.x86_64.rpm"
+      },
+      {
+        "name": "WowType-0.7.19-macos.pkg",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/WowType-0.7.19-macos.pkg"
+      },
+      {
+        "name": "WowType-0.7.19-windows-x64-setup.exe",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/WowType-0.7.19-windows-x64-setup.exe"
+      },
+      {
+        "name": "wowtype-data-rime-ice-2026.12.14.9.tar.gz",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype-data-rime-ice-2026.12.14.9.tar.gz"
+      },
+      {
+        "name": "wowtype-data-wanxiang-2026.12.18.4.tar.gz",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype-data-wanxiang-2026.12.18.4.tar.gz"
+      },
+      {
+        "name": "wowtype_0.7.19_debian13_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_debian13_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.19_debian13_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_debian13_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.19_deepin23_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_deepin23_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.19_deepin25_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_deepin25_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.19_ubuntu22.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_ubuntu22.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.19_ubuntu22.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_ubuntu22.04_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.19_ubuntu24.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_ubuntu24.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.19_ubuntu24.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_ubuntu24.04_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.19_ubuntu26.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_ubuntu26.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.19_ubuntu26.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.19/wowtype_0.7.19_ubuntu26.04_arm64.deb"
+      }
+    ]
+  },
+  {
+    "tag_name": "nnlm-2026.12.17",
+    "name": "整句增强模型 nnlm.bin（2026-12-17）",
+    "prerelease": true,
+    "draft": false,
+    "assets": [
+      {
+        "name": "nnlm.bin.xz",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/nnlm-2026.12.17/nnlm.bin.xz"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.7.18",
+    "name": "WowType v0.7.18",
+    "prerelease": false,
+    "draft": false,
+    "assets": [
+      {
+        "name": "RELEASE-NOTES.md",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/RELEASE-NOTES.md"
+      },
+      {
+        "name": "SHA256SUMS",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/SHA256SUMS"
+      },
+      {
+        "name": "wowtype-0.7.18-1-x86_64.pkg.tar.zst",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype-0.7.18-1-x86_64.pkg.tar.zst"
+      },
+      {
+        "name": "wowtype-0.7.18-1.fc43.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype-0.7.18-1.fc43.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.18-1.fc43.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype-0.7.18-1.fc43.x86_64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.18-1.fc44.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype-0.7.18-1.fc44.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.18-1.fc44.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype-0.7.18-1.fc44.x86_64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.18-1.fc45.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype-0.7.18-1.fc45.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.18-1.fc45.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype-0.7.18-1.fc45.x86_64.rpm"
+      },
+      {
+        "name": "WowType-0.7.18-macos.pkg",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/WowType-0.7.18-macos.pkg"
+      },
+      {
+        "name": "WowType-0.7.18-windows-x64-setup.exe",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/WowType-0.7.18-windows-x64-setup.exe"
+      },
+      {
+        "name": "wowtype-data-rime-ice-2026.12.04.8.tar.gz",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype-data-rime-ice-2026.12.04.8.tar.gz"
+      },
+      {
+        "name": "wowtype-data-wanxiang-2026.12.06.0.tar.gz",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype-data-wanxiang-2026.12.06.0.tar.gz"
+      },
+      {
+        "name": "wowtype_0.7.18_debian13_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype_0.7.18_debian13_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.18_debian13_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype_0.7.18_debian13_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.18_deepin23_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype_0.7.18_deepin23_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.18_deepin25_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype_0.7.18_deepin25_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.18_ubuntu22.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype_0.7.18_ubuntu22.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.18_ubuntu22.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype_0.7.18_ubuntu22.04_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.18_ubuntu24.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype_0.7.18_ubuntu24.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.18_ubuntu24.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype_0.7.18_ubuntu24.04_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.18_ubuntu26.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype_0.7.18_ubuntu26.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.18_ubuntu26.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.18/wowtype_0.7.18_ubuntu26.04_arm64.deb"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.7.17",
+    "name": "WowType v0.7.17",
+    "prerelease": true,
+    "draft": false,
+    "assets": [
+      {
+        "name": "RELEASE-NOTES.md",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/RELEASE-NOTES.md"
+      },
+      {
+        "name": "SHA256SUMS",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/SHA256SUMS"
+      },
+      {
+        "name": "wowtype-0.7.17-1-x86_64.pkg.tar.zst",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype-0.7.17-1-x86_64.pkg.tar.zst"
+      },
+      {
+        "name": "wowtype-0.7.17-1.fc43.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype-0.7.17-1.fc43.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.17-1.fc43.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype-0.7.17-1.fc43.x86_64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.17-1.fc44.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype-0.7.17-1.fc44.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.17-1.fc44.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype-0.7.17-1.fc44.x86_64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.17-1.fc45.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype-0.7.17-1.fc45.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.17-1.fc45.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype-0.7.17-1.fc45.x86_64.rpm"
+      },
+      {
+        "name": "WowType-0.7.17-macos.pkg",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/WowType-0.7.17-macos.pkg"
+      },
+      {
+        "name": "WowType-0.7.17-windows-x64-setup.exe",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/WowType-0.7.17-windows-x64-setup.exe"
+      },
+      {
+        "name": "wowtype-data-rime-ice-2026.12.04.8.tar.gz",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype-data-rime-ice-2026.12.04.8.tar.gz"
+      },
+      {
+        "name": "wowtype-data-wanxiang-2026.12.05.0.tar.gz",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype-data-wanxiang-2026.12.05.0.tar.gz"
+      },
+      {
+        "name": "wowtype_0.7.17_debian13_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype_0.7.17_debian13_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.17_debian13_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype_0.7.17_debian13_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.17_deepin23_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype_0.7.17_deepin23_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.17_deepin25_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype_0.7.17_deepin25_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.17_ubuntu22.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype_0.7.17_ubuntu22.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.17_ubuntu22.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype_0.7.17_ubuntu22.04_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.17_ubuntu24.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype_0.7.17_ubuntu24.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.17_ubuntu24.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype_0.7.17_ubuntu24.04_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.17_ubuntu26.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype_0.7.17_ubuntu26.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.17_ubuntu26.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.17/wowtype_0.7.17_ubuntu26.04_arm64.deb"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.7.16",
+    "name": "WowType v0.7.16",
+    "prerelease": false,
+    "draft": false,
+    "assets": [
+      {
+        "name": "RELEASE-NOTES.md",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/RELEASE-NOTES.md"
+      },
+      {
+        "name": "SHA256SUMS",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/SHA256SUMS"
+      },
+      {
+        "name": "wowtype-0.7.16-1-x86_64.pkg.tar.zst",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype-0.7.16-1-x86_64.pkg.tar.zst"
+      },
+      {
+        "name": "wowtype-0.7.16-1.fc43.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype-0.7.16-1.fc43.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.16-1.fc43.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype-0.7.16-1.fc43.x86_64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.16-1.fc44.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype-0.7.16-1.fc44.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.16-1.fc44.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype-0.7.16-1.fc44.x86_64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.16-1.fc45.aarch64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype-0.7.16-1.fc45.aarch64.rpm"
+      },
+      {
+        "name": "wowtype-0.7.16-1.fc45.x86_64.rpm",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype-0.7.16-1.fc45.x86_64.rpm"
+      },
+      {
+        "name": "WowType-0.7.16-macos.pkg",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/WowType-0.7.16-macos.pkg"
+      },
+      {
+        "name": "WowType-0.7.16-windows-x64-setup.exe",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/WowType-0.7.16-windows-x64-setup.exe"
+      },
+      {
+        "name": "wowtype-data-rime-ice-2026.11.11.8.tar.gz",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype-data-rime-ice-2026.11.11.8.tar.gz"
+      },
+      {
+        "name": "wowtype-data-wanxiang-2026.11.28.0.tar.gz",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype-data-wanxiang-2026.11.28.0.tar.gz"
+      },
+      {
+        "name": "wowtype_0.7.16_debian13_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype_0.7.16_debian13_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.16_debian13_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype_0.7.16_debian13_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.16_deepin23_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype_0.7.16_deepin23_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.16_deepin25_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype_0.7.16_deepin25_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.16_ubuntu22.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype_0.7.16_ubuntu22.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.16_ubuntu22.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype_0.7.16_ubuntu22.04_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.16_ubuntu24.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype_0.7.16_ubuntu24.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.16_ubuntu24.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype_0.7.16_ubuntu24.04_arm64.deb"
+      },
+      {
+        "name": "wowtype_0.7.16_ubuntu26.04_amd64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype_0.7.16_ubuntu26.04_amd64.deb"
+      },
+      {
+        "name": "wowtype_0.7.16_ubuntu26.04_arm64.deb",
+        "browser_download_url": "https://github.com/Gloridust/WowType/releases/download/v0.7.16/wowtype_0.7.16_ubuntu26.04_arm64.deb"
+      }
+    ]
+  }
+]

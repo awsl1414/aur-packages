@@ -48,6 +48,7 @@ DEFAULT_PACKAGE_NAMES: set[str] = {
     "easytier-gui-pre-bin",
     "easytier-nightly-bin",
     "easytier-gui-nightly-bin",
+    "wowtype-pre-bin",
 }
 
 
