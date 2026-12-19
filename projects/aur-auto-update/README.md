@@ -44,7 +44,7 @@ GitHub release 解析获取版本与下载链接；`GITHUB_TOKEN` 从环境变�
 ```bash
 # 在仓库根目录执行
 uv run --package aur-auto-update aur-auto-update             # 更新所有包
-uv run --package aur-auto-update aur-auto-update -p linuxqq-nt # 更新指定包
+uv run --package aur-auto-update aur-auto-update -p navicat   # 更新指定包
 uv run --package aur-auto-update aur-auto-update --list        # 列出所有可用包
 ```
 

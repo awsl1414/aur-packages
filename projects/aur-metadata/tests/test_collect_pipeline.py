@@ -7,13 +7,8 @@ FakeParser 只测编排）不同，这里把两者接起来：包定义取自仓
 新增包时补一份真实上游响应 fixture 即可离线验证整条采集链路，不触网。
 
 夹具来源（抓取时间 2026-12-03）：
-- GitHub Releases / PyPI JSON / Navicat 页面 / Trae manifest / QQ pcConfig：真实完整响应
+- GitHub Releases / PyPI JSON / Navicat 页面 / Trae manifest：真实完整响应
 - zcode：真实官网 HTML；deb 头部取自真实 ``ZCode-3.14.0-linux-x64.deb``
-
-两处无法用真实网络数据的环节，用结构等价的数据替代：
-- ``qq`` 的签名 RPC：上游签名服务对脚本请求返回 405，用 MockTransport 伪造；
-- ``qq`` 的 deb 头部：安装包必须签名后才可下载（原始链接 403），用 ``build_deb``
-  合成 control 段，结构与真实 deb 一致。
 
 ``test_every_package_has_offline_coverage`` 会在新增包未补夹具时失败，提示补齐
 而不是静默放过。
@@ -23,7 +18,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 
 from aur_metadata.config import PackageConfig, load_packages
@@ -31,17 +25,12 @@ from aur_metadata.models import Package, PackageVersion
 from aur_metadata.services.package_seeder import sync_packages_from_config
 from aur_metadata.services.package_service import PackageService
 from aur_metadata.services.registry_loader import load_registry_from_db
-from tests.fakes import DEFAULT_PACKAGE_NAMES, FakeFetcher, build_deb, make_app_config
+from tests.fakes import DEFAULT_PACKAGE_NAMES, FakeFetcher, make_app_config
 
 _APP_CONFIG = make_app_config()
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _FIXTURES = Path(__file__).parent / "fixtures"
-
-# 落库版本取自 deb 头部 control Version（3.2.36-261202）归一化后的值；pcConfig
-# 里的 Linux.version 是 3.2.36，不参与本链路
-_QQ_VERSION = "3.2.36_261202"
-_QQ_DEB_BASE = "https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.38/release/94678ac2"
 
 
 def _fixture(name: str) -> str:
@@ -51,19 +40,6 @@ def _fixture(name: str) -> str:
 # 上游响应与期望：file 为 fixture 文件名；head 为安装包头部字节（版本从安装包
 # 提取的包用）；expected 是在当前 packages.toml 规则下的版本与各架构 URL。
 _SOURCES: dict[str, dict[str, Any]] = {
-    "qq": {
-        "file": "qq_pcconfig.json",
-        # 真实安装包需签名后才可下载，头部结构用 build_deb 合成
-        "head": build_deb(version="3.2.36-261202"),
-        "expected": {
-            "version": _QQ_VERSION,
-            "urls": {
-                "x86_64": f"{_QQ_DEB_BASE}/QQ_3.2.36_261202_amd64_01.deb",
-                "aarch64": f"{_QQ_DEB_BASE}/QQ_3.2.36_261202_arm64_01.deb",
-                "loong64": f"{_QQ_DEB_BASE}/QQ_3.2.36_261202_loongarch64_01.deb",
-            },
-        },
-    },
     "navicat": {
         "file": "navicat_release_note.html",
         "expected": {
@@ -265,36 +241,6 @@ _SOURCES: dict[str, dict[str, Any]] = {
 }
 
 
-def _patch_qq_signing(
-    monkeypatch: pytest.MonkeyPatch, *, sign_fails: bool
-) -> None:
-    """替换 QQ 签名 RPC 的 httpx 客户端，避免 im.qq.com 真实请求。
-
-    上游签名服务对脚本请求返回 405，真实签名无法离线复现；这里只伪造这一步，
-    pcConfig 是真实抓取的，deb 头部用 ``build_deb`` 合成（真实安装包需签名才可
-    下载，原始链接返回 403）。``sign_fails=True`` 时签名返回 500，用于验证
-    「签名失败 → 无法下载安装包提取版本 → 落 failed 而非假 success」。
-    """
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        # 1) GET cookie_url 取 tgw_l7_route；2) POST sign_url 换签名链接
-        if request.method == "GET":
-            return httpx.Response(
-                200, headers={"Set-Cookie": "tgw_l7_route=fake; Path=/"}, text=""
-            )
-        if sign_fails:
-            return httpx.Response(500)
-        return httpx.Response(200, json={"data": {"url": "https://signed.invalid/x.deb"}})
-
-    real_client = httpx.AsyncClient
-
-    def _factory(*args: Any, **kwargs: Any) -> httpx.AsyncClient:
-        kwargs["transport"] = httpx.MockTransport(handler)
-        return real_client(*args, **kwargs)
-
-    monkeypatch.setattr("aur_metadata.parsers.qq.httpx.AsyncClient", _factory)
-
-
 def _package_config(name: str) -> PackageConfig:
     packages: list[PackageConfig] = load_packages(
         _PROJECT_ROOT / "configs" / "packages.toml"
@@ -321,11 +267,8 @@ async def _collect(
 
 @pytest.mark.usefixtures("db")
 @pytest.mark.parametrize("name", sorted(_SOURCES))
-async def test_pipeline_collects_from_packages_toml(
-    name: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_pipeline_collects_from_packages_toml(name: str) -> None:
     """真实包配置 + 真实上游响应 → 版本与各架构 URL 正确落库，全程不触网"""
-    _patch_qq_signing(monkeypatch, sign_fails=False)
     source: dict[str, Any] = _SOURCES[name]
     await _collect(name, source)
 
@@ -335,27 +278,17 @@ async def test_pipeline_collects_from_packages_toml(
 
 
 @pytest.mark.usefixtures("db")
-@pytest.mark.parametrize("name", ["qq", "trae", "trae-cn", "zcode"])
-async def test_pipeline_persists_server_side_hashes(
-    name: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+@pytest.mark.parametrize("name", ["trae", "trae-cn", "zcode"])
+async def test_pipeline_persists_server_side_hashes(name: str) -> None:
     """compute_hashes=true 的包：真实配置驱动的采集路径必须把校验和落进快照。
 
     FakeFetcher 按下载 URL 供值，断言的是「配置开关 → 注册表 → 下载并落库」
     整条链路；只测开关字段本身无法发现注册表透传或落库环节漏接。
     """
-    _patch_qq_signing(monkeypatch, sign_fails=False)
     source: dict[str, Any] = _SOURCES[name]
     expected: dict[str, str] = {"b2": "ab" * 32, "sha512": "cd" * 64}
-    # QQ 先经 resolve_raw_url 签名再下载，FakeFetcher 按 URL 精确匹配，
-    # 故键取签名后的地址（见 _patch_qq_signing 的 mock 返回值）
-    download_urls: list[str] = (
-        ["https://signed.invalid/x.deb"]
-        if name == "qq"
-        else list(source["expected"]["urls"].values())
-    )
     hashes: dict[str, dict[str, str] | None] = {
-        url: expected for url in download_urls
+        url: expected for url in source["expected"]["urls"].values()
     }
     await _collect(name, source, hashes=hashes)
 
@@ -363,21 +296,6 @@ async def test_pipeline_persists_server_side_hashes(
     assert json.loads(row.hashes) == {
         arch: expected for arch in source["expected"]["urls"]
     }
-
-
-@pytest.mark.usefixtures("db")
-async def test_qq_sign_failure_blocks_collection(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """QQ 版本取自安装包头部，必须先拿到签名链接：签名 RPC 失败 → 无架构可提取，
-    落 failed 审计行而非 success（版本号无从获得，宁缺勿错）。"""
-    _patch_qq_signing(monkeypatch, sign_fails=True)
-    with pytest.raises(RuntimeError):
-        await _collect("qq", _SOURCES["qq"])
-
-    pkg: Package = await Package.get(name="qq")
-    assert await PackageVersion.filter(package=pkg, status="failed").count() == 1
-    assert await PackageVersion.filter(package=pkg, status="success").count() == 0
 
 
 @pytest.mark.usefixtures("db")

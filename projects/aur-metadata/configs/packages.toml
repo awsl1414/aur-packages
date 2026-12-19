@@ -3,7 +3,8 @@
 # 启动时与 packages 表同步：按 name upsert 定义字段（parser_type / fetch_url /
 # archs / parser_config / schedule_* / description / compute_hashes）；enabled 仅对新增包生效，
 # 已有包的启停属运行期运维操作（改表 + POST /api/v1/packages/reload）。
-# 从本文件删除的包不会自动删行（避免级联清掉采集历史），仅启动时告警。
+# 从本文件删除的包在启动时会由 config_migrator 自动软禁用（enabled = 0，保留采集历史）；
+# 确认不再保留历史时可执行 `aur-metadata migrate --prune` 硬删除。
 #
 # 字段说明：
 # - name / parser_type / fetch_url / archs 必填；parser_type 须已在
@@ -22,23 +23,6 @@
 #
 # 环境变量 APP_PACKAGES 可指定自定义路径（与 APP_CONFIG 对称）。
 # 默认不计算校验和：未开启 compute_hashes 的包不下载安装包体。
-
-[[packages]]
-name = "qq"
-parser_type = "qq"
-# 版本信息源：QQ NT 客户端 PC 配置 JSON——URL 按下方 jmespath 规则提取
-# （"字段.deb || 字段" 兼容 dict 与裸字符串两种形态），版本从 deb 头部
-# 权威提取；下载链接经 GetSign 换签名（签名钩子在专属类 QQParser）
-fetch_url = "https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json"
-archs = ["x86_64", "aarch64", "loong64"]
-interval_seconds = 14400
-# 安装包在腾讯国内 CDN，境外 CI 下载慢且需要先签名：由本服务下载计算
-compute_hashes = true
-
-[packages.parser_config.url]
-x86_64 = { kind = "jmespath", expr = "Linux.x64DownloadUrl.deb || Linux.x64DownloadUrl" }
-aarch64 = { kind = "jmespath", expr = "Linux.armDownloadUrl.deb || Linux.armDownloadUrl" }
-loong64 = { kind = "jmespath", expr = "Linux.loongarchDownloadUrl.deb || Linux.loongarchDownloadUrl" }
 
 # Navicat：rule 解析器——版本取自 release-note HTML（platform=L 表首个
 # note-title），下载 URL 为固定 AppImage 直链，经 parser_config.url 注入

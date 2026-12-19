@@ -11,7 +11,8 @@ rules[2]:
 
 # Additional Conventions Beyond the Built-in Functions
 
-As this project's AI coding tool, you must follow the additional conventions below, in addition to the built-in functions.
+As this project's AI coding tool, you must follow the additional conventions
+below, in addition to the built-in functions.
 
 # aur-packages
 
@@ -25,8 +26,8 @@ uv workspace monorepo：AUR 包元数据服务 + 自动更新工具 + PKGBUILD �
 | `projects/aur-metadata` | 包元数据服务（FastAPI + Tortoise ORM/SQLite + APScheduler），追踪上游版本与下载链接 | `aur_metadata.cli:main` → `aur-metadata` |
 | `projects/aur-notify` | 故障告警共享库：渠道按 `type` 注册，新增渠道不改调用方 | 库，无入口 |
 
-非 Python 资产在仓库根：`packages/`（AUR PKGBUILD 与本地源文件）、`config.yaml`（updater 配置）、
-`docs/`（打包规范、已知问题、添加新包流程）、`structure/`（上游包结构快照）。
+非 Python 资产在仓库根：`packages/`（活跃 AUR PKGBUILD 与本地源文件）、`archived/`（已归档包快照与台账）、`config.yaml`（updater 配置）、
+`docs/`（打包规范、已知问题、添加/归档包流程）、`structure/`（上游包结构快照）。
 
 ## 开发命令
 
@@ -36,7 +37,7 @@ uv sync
 
 # aur-auto-update（仓库根执行）
 uv run --package aur-auto-update aur-auto-update                # 更新所有包
-uv run --package aur-auto-update aur-auto-update -p linuxqq-nt  # 更新指定包
+uv run --package aur-auto-update aur-auto-update -p navicat     # 更新指定包
 uv run --package aur-auto-update aur-auto-update --list         # 列出所有可用包
 
 # aur-metadata（仓库根或成员目录内均可执行，默认配置路径自动搜索）
@@ -102,6 +103,12 @@ uv run ty check projects/
 **校验和计算位置**：新包的获取渠道是 GitHub Releases 或 PyPI 时，校验和一律由
 `aur-auto-update` 在 CI 侧下载计算，`packages.toml` 里显式写 `compute_hashes = false`；
 其他渠道（国内上游、自有 CDN、需鉴权下载等）不要自行决定，先问用户在哪一侧计算，得到答复再写配置。
+
+## 归档软件包
+
+不再维护的包统一按 `docs/archiving-a-package.md` 归档（`git mv packages/<pkg> archived/<pkg>`、
+登记 `archived/README.md`、移除 `config.yaml` 与 `packages.toml` 条目并同步测试断言）。
+不要把归档目录放进 `packages/` 内，以免 `push-to-aur.yml` 全量扫描误推。
 
 ## 提交规范
 

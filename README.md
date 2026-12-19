@@ -49,6 +49,7 @@ CI 侧可按包触发检查：在 Actions 里手动运行 `Update Packages`，�
 | [`projects/aur-metadata`](projects/aur-metadata/) / [`projects/aur-auto-update`](projects/aur-auto-update/) | 各成员的使用、配置与部署 |
 | [`projects/aur-metadata/docs/api.md`](projects/aur-metadata/docs/api.md) | HTTP API 契约（路由、响应、业务码） |
 | [`docs/adding-a-package.md`](docs/adding-a-package.md) | 添加新软件包的完整流程 |
+| [`docs/archiving-a-package.md`](docs/archiving-a-package.md) | 归档与恢复软件包的完整流程（台账见 [`archived/README.md`](archived/README.md)） |
 | [`docs/packaging-guide.md`](docs/packaging-guide.md) | PKGBUILD 打包规范 |
 | [`docs/electron-packaging.md`](docs/electron-packaging.md) | Electron 包：捆绑运行时、sandbox、产物剪裁 |
 | [`docs/troubleshooting.md`](docs/troubleshooting.md) | 各包已知运行时问题与处理 |

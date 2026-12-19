@@ -28,12 +28,15 @@ from aur_metadata.fetcher import Fetcher
 from aur_metadata.parsers.base import PackageFileVersionParser
 from aur_metadata.parsers.registry import get_parser
 from aur_metadata.response import register_exception_handlers
+from aur_metadata.services.config_migrator import (
+    format_report,
+    migrate_packages_config,
+)
 from aur_metadata.services.notifications import (
     FailureAlertDispatcher,
     build_notifier,
     log_notifier_status,
 )
-from aur_metadata.services.package_seeder import sync_packages_from_config
 from aur_metadata.services.package_service import PackageService
 from aur_metadata.services.registry_loader import load_registry_from_db
 from aur_metadata.services.schedule_service import ScheduleService
@@ -63,8 +66,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # 1. 初始化数据库（首启执行 schema.sql 建库，不含种子数据）
     await init_db(config.database.sqlite_path)
     try:
-        # 2. 同步包定义：packages.toml → packages 表（幂等 upsert，每次启动执行）
-        await sync_packages_from_config(packages)
+        # 2. 迁移并同步包定义：packages.toml → packages 表（幂等 upsert + 软禁用孤儿）
+        await migrate_packages_config(packages)
         # 3. 从 DB 加载包注册表与有效包列表（调度同步复用，不重复查库）
         registry, pkgs = await load_registry_from_db(config)
 
@@ -192,8 +195,31 @@ def _healthcheck(port: int) -> int:
     return 0 if isinstance(body, dict) and body.get("code") == 0 else 1
 
 
+def _migrate(
+    config: AppConfig,
+    packages: list[PackageConfig],
+    *,
+    prune: bool,
+    dry_run: bool,
+) -> int:
+    """手动执行包配置迁移与清理，打印计划或结果摘要。"""
+
+    async def _run() -> int:
+        await init_db(config.database.sqlite_path)
+        try:
+            report = await migrate_packages_config(
+                packages, prune=prune, dry_run=dry_run
+            )
+        finally:
+            await close_db()
+        print(format_report(report))
+        return 0
+
+    return asyncio.run(_run())
+
+
 def main() -> int:
-    """CLI 入口：默认启动 uvicorn 服务；``debug-extract <name>`` 试提取指定包"""
+    """CLI 入口：默认启动 uvicorn 服务；支持 debug-extract / healthcheck / migrate"""
     _configure_logging()
 
     parser = argparse.ArgumentParser(description="aur-metadata 元数据服务")
@@ -214,21 +240,36 @@ def main() -> int:
     parser.add_argument("--host", default=None, help="覆盖配置文件的监听地址")
     parser.add_argument("--port", type=int, default=None, help="覆盖配置文件的监听端口")
     parser.add_argument(
+        "--prune",
+        action="store_true",
+        help="（仅 migrate）硬删除不在 packages.toml 中的孤儿包（含历史快照）",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="（仅 migrate）只预览迁移计划，不写入数据库",
+    )
+    parser.add_argument(
         "command",
         nargs="?",
-        choices=("serve", "debug-extract", "healthcheck"),
+        choices=("serve", "debug-extract", "healthcheck", "migrate"),
         default="serve",
         help="serve 启动服务（默认）；debug-extract 按包配置试提取版本与 URL；"
-        "healthcheck 探测自身 HTTP 端口是否就绪",
+        "healthcheck 探测自身 HTTP 端口是否就绪；migrate 迁移并清理 packages 表",
     )
     parser.add_argument("package", nargs="?", default=None, help="debug-extract 的包名")
     args = parser.parse_args()
+
+    if (args.prune or args.dry_run) and args.command != "migrate":
+        parser.error("--prune 与 --dry-run 仅适用于 migrate 子命令")
 
     config = load_config(args.config)
     if args.command == "healthcheck":
         return _healthcheck(args.port if args.port is not None else config.server.port)
 
     packages = load_packages(args.packages)
+    if args.command == "migrate":
+        return _migrate(config, packages, prune=args.prune, dry_run=args.dry_run)
     if args.command == "debug-extract":
         if args.package is None:
             parser.error("debug-extract 需要提供包名（可用包见 packages.toml）")

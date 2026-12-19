@@ -30,9 +30,6 @@ def test_load_default_packages_file() -> None:
     assert navicat.parser_config["version"]["kind"] == "xpath"
     assert navicat.parser_config["url"]["x86_64"].endswith(".AppImage")
     by_name: dict[str, PackageConfig] = {p.name: p for p in packages}
-    qq_url = by_name["qq"].parser_config["url"]
-    assert qq_url["x86_64"]["kind"] == "jmespath"
-    assert "x64DownloadUrl.deb ||" in qq_url["x86_64"]["expr"]
     assert by_name["trae"].parser_config == {"region": "cn"}
     assert by_name["trae-sg"].parser_config == {"region": "sg"}
     assert by_name["trae-us"].parser_config == {"region": "va"}
@@ -66,7 +63,6 @@ def test_load_default_packages_file() -> None:
     # 上游在国内、境外 CI 下载慢的包才在服务端算校验和；其余包漏改或误开
     # 都会让校验和来源与预期不符（误开还会让服务每轮采集都下载安装包）
     assert {p.name for p in packages if p.compute_hashes} == {
-        "qq",
         "trae",
         "trae-cn",
         "zcode",
