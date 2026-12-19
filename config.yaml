@@ -61,16 +61,6 @@ settings:
 # 包配置
 # name: metadata 中注册的包名（用于拼接 API 查询 URL）
 packages:
-  linuxqq-nt:
-    name: qq
-    pkgbuild: "packages/linuxqq-nt/PKGBUILD"
-    update_source_url: true
-    enable: true  # 是否启用更新，false 则跳过
-    arch:
-      - x86_64
-      - aarch64
-      - loong64
-
   navicat:
     name: navicat
     pkgbuild: "packages/navicat17-premium-zh-cn/PKGBUILD"

@@ -23,23 +23,6 @@
 # 环境变量 APP_PACKAGES 可指定自定义路径（与 APP_CONFIG 对称）。
 # 默认不计算校验和：未开启 compute_hashes 的包不下载安装包体。
 
-[[packages]]
-name = "qq"
-parser_type = "qq"
-# 版本信息源：QQ NT 客户端 PC 配置 JSON——URL 按下方 jmespath 规则提取
-# （"字段.deb || 字段" 兼容 dict 与裸字符串两种形态），版本从 deb 头部
-# 权威提取；下载链接经 GetSign 换签名（签名钩子在专属类 QQParser）
-fetch_url = "https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json"
-archs = ["x86_64", "aarch64", "loong64"]
-interval_seconds = 14400
-# 安装包在腾讯国内 CDN，境外 CI 下载慢且需要先签名：由本服务下载计算
-compute_hashes = true
-
-[packages.parser_config.url]
-x86_64 = { kind = "jmespath", expr = "Linux.x64DownloadUrl.deb || Linux.x64DownloadUrl" }
-aarch64 = { kind = "jmespath", expr = "Linux.armDownloadUrl.deb || Linux.armDownloadUrl" }
-loong64 = { kind = "jmespath", expr = "Linux.loongarchDownloadUrl.deb || Linux.loongarchDownloadUrl" }
-
 # Navicat：rule 解析器——版本取自 release-note HTML（platform=L 表首个
 # note-title），下载 URL 为固定 AppImage 直链，经 parser_config.url 注入
 [[packages]]

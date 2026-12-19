@@ -31,7 +31,6 @@ from aur_metadata.registry import PackageEntry, PackageRegistry
 # 仓库自带 packages.toml 的包名全集。多处测试断言 seeder / registry 与配置同步，
 # 共用一份，避免新增包时漏改某个文件导致断言与实际配置漂移。
 DEFAULT_PACKAGE_NAMES: set[str] = {
-    "qq",
     "navicat",
     "bt-dualboot-ng",
     "trae",

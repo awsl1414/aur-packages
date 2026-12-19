@@ -272,9 +272,9 @@ DLAGENTS=('protocol::command [options]')
 2. **下载发生在 `$SRCDEST`**，本地源脚本则在配方所在的 `$startdir`。不要从缓存目录通过相对路径加载签名脚本；源文件尚未解包，`$srcdir` 也不能作为签名脚本的来源。
 3. **makepkg 先按空格拆分命令，再替换 `%u`、`%o`**。配置里的引号不具备 Shell 分词语义。不要把路径、URL 或输出名插入 Shell 程序文本；用带引号的环境变量和独立参数传递，并用含空格的配方和缓存路径验证。
 
-### 示例：URL 签名（linuxqq-nt）
+### 示例：URL 签名（linuxqq-nt，已归档）
 
-QQ 的 deb 下载需要先向上游请求临时签名。具体实现以 [`packages/linuxqq-nt/PKGBUILD`](../packages/linuxqq-nt/PKGBUILD) 的 `DLAGENTS` 和 [`linuxqq-get-url.sh`](../packages/linuxqq-nt/linuxqq-get-url.sh) 为准：脚本路径锚定 `$startdir`，稳定下载 URL 仍保留在 `source_<arch>` 中。
+QQ 的 deb 下载需要先向上游请求临时签名。具体实现以 [`archived/linuxqq-nt/PKGBUILD`](../archived/linuxqq-nt/PKGBUILD) 的 `DLAGENTS` 和 [`linuxqq-get-url.sh`](../archived/linuxqq-nt/linuxqq-get-url.sh) 为准：脚本路径锚定 `$startdir`，稳定下载 URL 仍保留在 `source_<arch>` 中。
 
 ### 参考
 
