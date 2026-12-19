@@ -32,7 +32,10 @@ uv run aur-metadata                                       # 本成员目录内
 uv run --package aur-metadata aur-metadata                # 仓库根
 uv run aur-metadata --config configs/config.docker.toml   # 指定配置
 uv run aur-metadata --host 0.0.0.0 --port 9000            # 覆盖监听地址
-uv run aur-metadata debug-extract qq                      # 按包配置试提取版本（调试 packages.toml 规则用）
+uv run aur-metadata debug-extract navicat                 # 按包配置试提取版本（调试 packages.toml 规则用）
+uv run aur-metadata migrate --dry-run                     # 预览 packages 表迁移与孤儿包清理计划
+uv run aur-metadata migrate                               # 同步配置并软禁用孤儿包（保留历史）
+uv run aur-metadata migrate --prune                       # 硬删除已从 packages.toml 移除的孤儿包
 uv run aur-metadata healthcheck                           # 探测自身端口是否就绪（容器 HEALTHCHECK 用）
 ```
 
