@@ -1,6 +1,6 @@
 ---
 root: false
-targets: ["claudecode"]
+targets: ["claudecode", "antigravity-cli"]
 description: "Electron 应用打包规范（编辑 packages/ 下 Electron 包时加载）"
 globs: ["packages/**"]
 ---

@@ -1,6 +1,6 @@
 ---
 root: false
-targets: ["claudecode"]
+targets: ["claudecode", "antigravity-cli"]
 description: "PKGBUILD 打包规范要点（编辑 packages/ 下文件时加载）"
 globs: ["packages/**"]
 ---

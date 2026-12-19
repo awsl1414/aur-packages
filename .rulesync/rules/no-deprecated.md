@@ -1,6 +1,6 @@
 ---
 root: false
-targets: ["claudecode", "agentsmd"]
+targets: ["claudecode", "agentsmd", "antigravity-cli"]
 description: "禁止使用弃用功能；发现弃用代码即替换为官方现行推荐写法"
 globs: ["projects/**/*.py"]
 ---
