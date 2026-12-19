@@ -185,7 +185,7 @@ namcap *.pkg.tar.zst
 
 ## 变量约定 [项目约定]
 
-当 `pkgname` 与上游二进制/目录名不同时（如 `pkgname=linuxqq-nt` 但上游使用 `linuxqq`），定义私有变量存放上游名称，避免全文硬编码：
+当 `pkgname` 与上游二进制/目录名不同时（如已归档的 `pkgname=linuxqq-nt` 但上游使用 `linuxqq`），定义私有变量存放上游名称，避免全文硬编码：
 
 ```bash
 _pkgname=linuxqq

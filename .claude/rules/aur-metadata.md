@@ -13,13 +13,13 @@ paths:
 
 ```
 src/aur_metadata/
-├── cli.py          # create_app 工厂 + main()（--config/--packages/--host/--port + debug-extract/healthcheck）
+├── cli.py          # create_app 工厂 + main()（--config/--packages/--host/--port/--prune/--dry-run + debug-extract/healthcheck/migrate）
 ├── config.py       # TOML 配置加载（dataclass，构造函数注入，无模块级单例）
 ├── db/             # Tortoise 初始化 + schema.sql（importlib.resources 加载）
 ├── models/         # ORM 模型（字段须与 db/schema.sql 手工对齐）
 ├── fetcher.py      # httpx 封装：重试/限流/GitHub token
 ├── parsers/        # 解析器（BaseParser(app_config) 注入；registry 注册 parser_type）
-├── services/       # package_service / schedule_service / package_seeder / registry_loader
+├── services/       # package_service / schedule_service / package_seeder / config_migrator / registry_loader
 ├── api/            # FastAPI 路由（deps.py + v1/packages.py）
 └── constants/ utils/
 ```

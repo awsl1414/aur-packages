@@ -21,8 +21,8 @@ PRAGMA foreign_keys = ON;
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 包采集配置
 -- 与 src/aur_metadata/registry.py 的 PackageEntry 对应；定时调度从本表读取工作集。
--- 包定义的来源是项目根 packages.toml：启动时由 package_seeder 按 name
--- upsert 到本表，本文件不含种子数据。
+-- 包定义的来源是项目根 packages.toml：启动时由 config_migrator 按 name
+-- upsert 到本表并软禁用孤儿包，本文件不含种子数据。
 -- ─────────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS packages (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,        -- 主键，自增
