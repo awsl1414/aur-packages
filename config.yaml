@@ -197,14 +197,14 @@ packages:
       - x86_64
     # 仅使用 metadata：GitHub 回退的后缀匹配无法排除同架构的辅助归档。
 
-  # 上游 v0.4.1 起改发双 deb（主 deb + qingjian-fcitx5 前端 deb），目前
-  # aur-auto-update 单架构仅支持自动改写 1 个远程 URL/校验和，暂关闭自动改写，
-  # 待补齐多源更新或拆分包后再启用；metadata 侧仍持续追踪主 deb 新版本。
+  # 上游 v0.4.1 起改发双 deb（主 deb + qingjian-fcitx5 前端 deb）；PKGBUILD 中
+  # source_x86_64 以 ${_ghurl}/${pkgver} 模板声明两个远程条目，updater 多源支持会
+  # 展开并并行下载两份 deb、同步更新 b2sums_x86_64 数组，无需改写 source 模板。
   qingjian-fcitx5-bin:
     name: qingjian
     pkgbuild: "packages/qingjian-fcitx5-bin/PKGBUILD"
     update_source_url: false
-    enable: false
+    enable: true
     arch:
       - x86_64
     github:

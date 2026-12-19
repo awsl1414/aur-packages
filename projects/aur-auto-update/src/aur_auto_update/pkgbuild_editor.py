@@ -12,6 +12,13 @@ _SHELL_VAR_RE = re.compile(r"\$\{|\$[A-Za-z_]")
 _REMOTE_PROTO_RE = re.compile(r"^[a-z][a-z0-9+.\-]*://", re.IGNORECASE)
 # source 数组内的引号条目（双引号或单引号）
 _SOURCE_ENTRY_RE = re.compile(r'"([^"]*)"|\'([^\']*)\'')
+# 顶层标量字符串变量赋值，如 _ghurl="https://..." 或 _pkgname='foo'
+_TOP_VAR_RE = re.compile(
+    r'^([A-Za-z_][A-Za-z0-9_]*)=(?:"([^"\r\n]*)"|\'([^\'\r\n]*)\'|([^\s\r\n#()]+))\s*$',
+    re.MULTILINE,
+)
+# 变量展开：${VAR} 或 $VAR
+_VAR_EXPAND_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)")
 # 换行/回车：写入值携带即可向 PKGBUILD 注入任意新行
 _NEWLINE_RE = re.compile(r"[\r\n]")
 
@@ -145,19 +152,121 @@ class PKGBUILDEditor:
         # count=1：仅更新第一个匹配块；lambda 返回值不被解析为反向引用模板
         self.content = block_re.sub(lambda _m: new_block, self.content, count=1)
 
-    def update_checksum(
-        self, new_checksum: str, hash_algorithm: str, *, arch: str | None = None
-    ) -> None:
-        """更新校验和字段。
+    @staticmethod
+    def _array_block_pattern(field: str) -> re.Pattern[str]:
+        return re.compile(rf"^({re.escape(field)})=\((.*?)\)\s*$", re.MULTILINE | re.DOTALL)
 
-        arch=None 更新非架构特定 sums=()（arch=('any') 包），否则更新 sums_<arch>=()。
+    def _get_array_entries(self, field: str) -> list[str]:
+        match = self._array_block_pattern(field).search(self.content)
+        if not match:
+            return []
+        return [
+            em.group(1) if em.group(1) is not None else em.group(2)
+            for em in _SOURCE_ENTRY_RE.finditer(match.group(2))
+        ]
+
+    def _get_top_level_vars(self) -> dict[str, str]:
+        result: dict[str, str] = {}
+        for match in _TOP_VAR_RE.finditer(self.content):
+            value = (
+                match.group(2)
+                if match.group(2) is not None
+                else match.group(3)
+                if match.group(3) is not None
+                else match.group(4)
+            )
+            result[match.group(1)] = value
+        return result
+
+    def _expand_vars(self, text: str, variables: dict[str, str]) -> str:
+        """按有限轮次展开 PKGBUILD 变量引用（如 ${_ghurl} / ${pkgver}）。"""
+        current = text
+        for _ in range(5):
+            expanded = _VAR_EXPAND_RE.sub(
+                lambda m: variables.get(m.group(1) or m.group(2), m.group(0)),
+                current,
+            )
+            if expanded == current:
+                break
+            current = expanded
+        return current
+
+    def get_source_entries(self, *, arch: str | None = None) -> list[str]:
+        """读取 source / source_<arch> 数组内的全部条目（含本地与远程）。"""
+        field = "source" if arch is None else f"source_{arch}"
+        return self._get_array_entries(field)
+
+    def get_remote_source_urls(
+        self,
+        *,
+        arch: str | None = None,
+        pkgver: str | None = None,
+        pkgrel: int | None = None,
+    ) -> list[tuple[int, str]]:
+        """返回远程源条目的 ``(数组下标, 展开后的下载 URL)`` 列表。
+
+        展开 PKGBUILD 顶层标量变量及 ``pkgver`` / ``pkgrel`` / ``CARCH``。
+        仅在展开后仍残留 ``$`` 变量引用时抛 ``ValueError``，避免用残缺 URL 下载。
         """
+        entries = self.get_source_entries(arch=arch)
+        variables = self._get_top_level_vars()
+        if pkgver is not None:
+            variables["pkgver"] = pkgver
+        if pkgrel is not None:
+            variables["pkgrel"] = str(pkgrel)
+        if arch is not None:
+            variables["CARCH"] = arch
+
+        remotes: list[tuple[int, str]] = []
+        for idx, entry in enumerate(entries):
+            raw_url = entry.partition("::")[2] if "::" in entry else entry
+            url = self._expand_vars(raw_url, variables)
+            # 先展开变量再判远程协议头，否则 "${_ghurl}/..." 会被误判为本地文件
+            if not ("::" in entry or _REMOTE_PROTO_RE.match(url)):
+                # 含未解析变量的条目可能是远程模板，显式报错而非静默当成本地文件
+                if self._has_shell_var(url):
+                    raise ValueError(
+                        f"source URL 含未解析的变量引用: {raw_url!r} -> {url!r}"
+                    )
+                continue
+            if self._has_shell_var(url):
+                raise ValueError(f"source URL 含未解析的变量引用: {raw_url!r} -> {url!r}")
+            remotes.append((idx, url))
+        return remotes
+
+    def update_checksums(
+        self,
+        new_checksums: list[str],
+        hash_algorithm: str,
+        *,
+        arch: str | None = None,
+    ) -> None:
+        """替换整个 ``<algo>sums`` / ``<algo>sums_<arch>`` 数组（兼容单行与多行）。"""
+        for checksum in new_checksums:
+            if _NEWLINE_RE.search(checksum):
+                raise ValueError(f"校验和写入值含换行符，已拒绝: {checksum!r}")
         field = (
             f"{hash_algorithm}sums_{arch}"
             if arch is not None
             else f"{hash_algorithm}sums"
         )
-        self._update_scalar_field(field, f"('{new_checksum}')")
+        if len(new_checksums) <= 1:
+            joined = f"'{new_checksums[0]}'" if new_checksums else ""
+            new_block = f"{field}=({joined})"
+        else:
+            lines = "\n".join(f"    '{c}'" for c in new_checksums)
+            new_block = f"{field}=(\n{lines}\n)"
+        block_re = self._array_block_pattern(field)
+        self.content = block_re.sub(lambda _m: new_block, self.content, count=1)
+
+    def update_checksum(
+        self, new_checksum: str, hash_algorithm: str, *, arch: str | None = None
+    ) -> None:
+        """更新单条校验和字段（兼容单行与多行块）。
+
+        arch=None 更新非架构特定 sums=()（arch=('any') 包），否则更新 sums_<arch>=()。
+        """
+        self.update_checksums([new_checksum], hash_algorithm, arch=arch)
 
     def get_pkgver(self) -> str:
         """获取当前 pkgver 值"""
@@ -202,21 +311,27 @@ class PKGBUILDEditor:
             return f"{match.group('prefix')}.{new_short_sha}"
         return f"r{int(datetime.now(UTC).timestamp())}.{new_short_sha}"
 
+    def get_checksums(
+        self, *, arch: str | None = None, hash_algorithm: str = HashAlgorithmEnum.B2.value
+    ) -> list[str]:
+        """读取 ``<algo>sums`` / ``<algo>sums_<arch>`` 数组内的全部校验和（兼容多行）。"""
+        field = (
+            f"{hash_algorithm}sums_{arch}"
+            if arch is not None
+            else f"{hash_algorithm}sums"
+        )
+        return self._get_array_entries(field)
+
     def get_checksum(
         self, *, arch: str | None = None, hash_algorithm: str = HashAlgorithmEnum.B2.value
     ) -> str:
-        """获取当前校验和值。
+        """获取当前首条校验和值。
 
         arch=None 读取非架构特定 sums=()（arch=('any') 包），否则读取 sums_<arch>=()。
         默认 b2 与全局配置默认一致，便于单独排查时少传一个参数。
         """
-        if arch:
-            pattern = f"^{hash_algorithm}sums_{arch}=\\((?:'([^']*)'.*)?\\)$"
-        else:
-            pattern = f"^{hash_algorithm}sums=\\((?:'([^']*)'.*)?\\)$"
-
-        match = re.search(pattern, self.content, flags=re.MULTILINE)
-        return match.group(1) if match else ""
+        values = self.get_checksums(arch=arch, hash_algorithm=hash_algorithm)
+        return values[0] if values else ""
 
     def save(self) -> None:
         """保存所有更改到文件"""
