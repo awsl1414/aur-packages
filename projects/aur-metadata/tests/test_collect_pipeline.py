@@ -149,10 +149,10 @@ _SOURCES: dict[str, dict[str, Any]] = {
     "qingjian": {
         "file": "qingjian_release_latest.json",
         "expected": {
-            "version": "0.4.0",
+            "version": "0.4.1",
             "urls": {
                 "x86_64": "https://github.com/qingjian-team/qingjian/releases/download/"
-                "v0.4.0/qingjian-0.4.0-linux-x86_64.tar.gz",
+                "v0.4.1/qingjian-0.4.1-linux-x86_64.deb",
             },
         },
     },

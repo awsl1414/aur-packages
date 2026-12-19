@@ -238,9 +238,10 @@ expr = "assets[?starts_with(name, 'WeChat_Dev_Tools_v') && ends_with(name, '_x86
 
 # 青简：离线整句模型输入法，GitHub Releases 提供 deb / rpm / tarball / pkg / exe / apk。
 # 只取 Linux x86_64 的 tar.gz（上游不发布 aarch64 的 Linux 构建）。asset 名形如
-# qingjian-<ver>-linux-x86_64.tar.gz，后缀匹配限定到 x86_64.tar.gz，避开同 release
-# 的 deb / rpm；仓库另发 qingjian-fcitx5-<ver>-linux-x86_64.deb 前端小包，后缀不同，
-# 不会命中。版本取 tag_name，正则限死三段式，tag 方案变更时 fail-loud。
+# qingjian（青简输入法）：自 v0.4.1 起上游不再发布 tar.gz，改用 deb（主 deb +
+# qingjian-fcitx5 前端 deb）。此处追踪主包 qingjian-<ver>-linux-x86_64.deb，
+# 排除同 release 的 qingjian-fcitx5-*.deb 前端小包与 rpm/AppImage。
+# 版本取 tag_name，正则限死三段式，tag 方案变更时 fail-loud。
 [[packages]]
 name = "qingjian"
 parser_type = "rule"
@@ -257,7 +258,7 @@ group = 1
 
 [packages.parser_config.url.x86_64]
 kind = "jmespath"
-expr = "assets[?ends_with(name, 'x86_64.tar.gz')].browser_download_url | [0]"
+expr = "assets[?starts_with(name, 'qingjian-') && !starts_with(name, 'qingjian-fcitx5-') && ends_with(name, 'x86_64.deb')].browser_download_url | [0]"
 
 # Antigravity Tools beta（headless 服务版）：preview 是上游的滚动 beta 标签，
 # 每次 beta 发布覆盖同名资产，因此拿到的一定是最新 beta，不需要（也无法）用

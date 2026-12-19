@@ -197,11 +197,13 @@ packages:
       - x86_64
     # 仅使用 metadata：GitHub 回退的后缀匹配无法排除同架构的辅助归档。
 
-  # 上游只发布 x86_64 的 Linux tar.gz；PKGBUILD 的 source_x86_64= 亦只列该架构
+  # 上游 v0.4.1 起改发双 deb（主 deb + qingjian-fcitx5 前端 deb），目前
+  # aur-auto-update 单架构仅支持自动改写 1 个远程 URL/校验和，暂关闭自动改写，
+  # 待补齐多源更新或拆分包后再启用；metadata 侧仍持续追踪主 deb 新版本。
   qingjian-fcitx5-bin:
     name: qingjian
     pkgbuild: "packages/qingjian-fcitx5-bin/PKGBUILD"
-    update_source_url: true
+    update_source_url: false
     enable: false
     arch:
       - x86_64
@@ -211,10 +213,9 @@ packages:
         - source: tag_name
           regex: '^v(\d+\.\d+\.\d+)$'
           group: 1
-      # 主包 tarball 是唯一以 x86_64.tar.gz 结尾的 asset；qingjian-fcitx5-*.deb
-      # 前端小包后缀不同，不会命中。assets 规则 = 后缀匹配（* 开头），无 * 为全名精确匹配
+      # 精确避开 qingjian-fcitx5-*.deb 前端小包
       assets:
-        x86_64: "*x86_64.tar.gz"
+        x86_64: "qingjian-[0-9]*-linux-x86_64.deb"
 
   # Antigravity Tools 的 headless 服务版只跟 beta 渠道：上游用滚动 tag `preview`
   # 持续覆盖同名资产，版本号只出现在 release name 里（tag 恒为 preview）。
