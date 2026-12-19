@@ -1,6 +1,6 @@
 ---
 root: false
-targets: ["claudecode", "agentsmd"]
+targets: ["claudecode", "agentsmd", "antigravity-cli"]
 description: "aur-metadata 成员约定（进入 projects/aur-metadata 时加载）"
 globs: ["projects/aur-metadata/**"]
 agentsmd:

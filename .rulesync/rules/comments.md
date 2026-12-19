@@ -1,6 +1,6 @@
 ---
 root: false
-targets: ["claudecode"]
+targets: ["claudecode", "antigravity-cli"]
 description: "注释与 docstring 规范（projects/ 下代码）"
 globs: ["projects/**/*.py"]
 ---

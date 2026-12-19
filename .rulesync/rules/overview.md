@@ -1,6 +1,6 @@
 ---
 root: true
-targets: ["claudecode", "agentsmd"]
+targets: ["claudecode", "agentsmd", "antigravity-cli"]
 description: "aur-packages monorepo overview, commands and conventions"
 globs: ["**/*"]
 ---

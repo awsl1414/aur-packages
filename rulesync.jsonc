@@ -2,7 +2,8 @@
   "$schema": "https://github.com/dyoshikawa/rulesync/releases/latest/download/config-schema.json",
   "targets": {
     "claudecode": ["rules", "skills"],
-    "agentsmd": ["rules"]
+    "agentsmd": ["rules"],
+    "antigravity-cli": ["rules"]
   },
   "outputRoots": ["."],
   "delete": true,
