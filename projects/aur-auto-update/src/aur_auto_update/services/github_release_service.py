@@ -199,14 +199,17 @@ def _extract_asset_urls(
 
 
 def _select_prerelease(releases: list[Any], exclude_tags: list[str]) -> dict[str, Any] | None:
-    """从 releases 列表（新到旧）取首个预发布：prerelease=true、非 draft、tag 不在排除表。"""
+    """从 releases 列表（新到旧）取首个预发布：prerelease=true、非 draft、tag 不匹配排除表（支持 fnmatch 通配）。"""
     for item in releases:
         if (
             isinstance(item, dict)
             and item.get("prerelease") is True
             and not item.get("draft")
-            and item.get("tag_name") not in exclude_tags
         ):
-            return item
+            tag = item.get("tag_name")
+            if isinstance(tag, str) and not any(
+                fnmatch.fnmatchcase(tag, pattern) for pattern in exclude_tags
+            ):
+                return item
     logger.error("  GitHub 回退: releases 列表中没有符合条件的预发布")
     return None

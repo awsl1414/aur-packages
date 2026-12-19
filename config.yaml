@@ -358,9 +358,9 @@ packages:
     github:
       repo: Gloridust/WowType
       prerelease: true
-      # 排除非客户端版本的预发布标签；metadata 侧使用 starts_with(tag_name, 'v') 通配过滤
+      # 排除非客户端版本的预发布标签（支持 fnmatch 通配，与 metadata 侧 starts_with('v') 对齐）
       exclude_tags:
-        - nnlm-2026.12.17
+        - "nnlm-*"
       version:
         - source: tag_name
           regex: '^v(\d+\.\d+\.\d+)$'
