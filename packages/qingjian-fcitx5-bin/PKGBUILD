@@ -2,7 +2,7 @@
 
 _ghurl="https://github.com/qingjian-team/qingjian"
 pkgname=qingjian-fcitx5-bin
-pkgver=0.4.1
+pkgver=0.4.2
 pkgrel=1
 pkgdesc="Offline pinyin input method: local sentence model, wubi and auxiliary codes (Fcitx5 frontend)"
 arch=('x86_64')
@@ -46,10 +46,9 @@ noextract=(
     "qingjian-fcitx5-${pkgver}-linux-x86_64.deb"
 )
 b2sums_x86_64=(
-    'c261c1729269d2e9143811cce16899975f26de35609760d50820bda623949ebd054113e1bd812362d7716151f237f01feedf0818f11115f260c530833a2d4157'
-    '2e1168c3c142c3d58eafdd830a0caea3c877f19ff84fc0821a16d6799f76716a8f829879f24559e23044ebe3ed0ba33cfe4a4f5d3bd5c25c8f0fe6326912e899'
+    'a5f2ba9195445207a3fe38bf0c57767d1461b6a0e0da9255d1a32edfd81d6c05aa2fe691e439390b545bdbca9fdce517c85e2e223c2ef200dd8d946084aec56a'
+    'cf11218628d2f345225d43a8523fe3503384b3cbf0a8acbf15ba3db6b2cb87eadfd980ac2f8607b05e64c97515609c9a2824cb873ea3531e9e718e500fcc06cd'
 )
-
 prepare() {
     rm -rf "${srcdir}/deb-main" "${srcdir}/deb-fcitx5"
     mkdir -p "${srcdir}/deb-main" "${srcdir}/deb-fcitx5"
