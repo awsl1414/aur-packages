@@ -23,7 +23,7 @@ import pytest
 from aur_metadata.config import PackageConfig, load_packages
 from aur_metadata.models import Package, PackageVersion
 from aur_metadata.services.package_seeder import sync_packages_from_config
-from aur_metadata.services.package_service import PackageService
+from aur_metadata.services.package_service import CollectFailedError, PackageService
 from aur_metadata.services.registry_loader import load_registry_from_db
 from tests.fakes import DEFAULT_PACKAGE_NAMES, FakeFetcher, make_app_config
 
@@ -265,10 +265,10 @@ _SOURCES: dict[str, dict[str, Any]] = {
     "mm3a-studio-pre-bin": {
         "file": "mm3a_studio_releases_prerelease.json",
         "expected": {
-            "version": "1.1.0_beta.1",
+            "version": "1.1.0_rc.2",
             "urls": {
-                "x86_64": "https://github.com/awsl1414/mm3a-studio/releases/download/v1.1.0-beta.1/MM3A-Studio-v1.1.0-beta.1-x86_64.pkg.tar.zst",
-                "aarch64": "https://github.com/awsl1414/mm3a-studio/releases/download/v1.1.0-beta.1/MM3A-Studio-v1.1.0-beta.1-aarch64.pkg.tar.zst",
+                "x86_64": "https://github.com/awsl1414/mm3a-studio/releases/download/v1.1.0-rc.2/MM3A-Studio-v1.1.0-rc.2-x86_64.pkg.tar.zst",
+                "aarch64": "https://github.com/awsl1414/mm3a-studio/releases/download/v1.1.0-rc.2/MM3A-Studio-v1.1.0-rc.2-aarch64.pkg.tar.zst",
             },
         },
     },
@@ -361,15 +361,15 @@ async def test_pipeline_records_failure_when_fetch_fails() -> None:
 @pytest.mark.parametrize(
     ("tag", "expected_version"),
     [
-        ("v1.1.0-beta.1", "1.1.0_beta.1"),
-        ("v1.1.0-rc.1", "1.1.0_rc.1"),
-        ("v1.1.0-alpha.2", "1.1.0_alpha.2"),
+        ("v1.0.0-rc.1", "1.0.0_rc.1"),
+        ("v1.1.0-rc.2", "1.1.0_rc.2"),
+        ("v1.1.0-rc.10", "1.1.0_rc.10"),
     ],
 )
-async def test_mm3a_pre_normalizes_prerelease_tags(
+async def test_mm3a_pre_normalizes_rc_tags(
     tag: str, expected_version: str
 ) -> None:
-    """mm3a-studio-pre-bin：alpha/beta/rc 预发布标签归一化为无连字符的 Pacman pkgver"""
+    """mm3a-studio-pre-bin：唯一 vX.Y.Z-rc.N 标签归一化为无连字符的 Pacman pkgver"""
     payload = [
         {
             "tag_name": tag,
@@ -405,6 +405,54 @@ async def test_mm3a_pre_normalizes_prerelease_tags(
     )
     assert row.version == expected_version
     assert "-" not in row.version
+
+
+@pytest.mark.usefixtures("db")
+@pytest.mark.parametrize(
+    "tag",
+    [
+        "v1.1.0-alpha.1",
+        "v1.1.0-beta.1",
+        "v1.1.0-rc.0",
+        "v1.1.0",
+    ],
+)
+async def test_mm3a_pre_rejects_non_rc_tags(tag: str) -> None:
+    """mm3a-studio-pre-bin：非 vX.Y.Z-rc.N（N >= 1）标签必须 fail-loud"""
+    payload = [
+        {
+            "tag_name": tag,
+            "draft": False,
+            "prerelease": True,
+            "assets": [
+                {
+                    "name": f"MM3A-Studio-{tag}-x86_64.pkg.tar.zst",
+                    "browser_download_url": (
+                        f"https://github.com/awsl1414/mm3a-studio/releases/download/"
+                        f"{tag}/MM3A-Studio-{tag}-x86_64.pkg.tar.zst"
+                    ),
+                },
+                {
+                    "name": f"MM3A-Studio-{tag}-aarch64.pkg.tar.zst",
+                    "browser_download_url": (
+                        f"https://github.com/awsl1414/mm3a-studio/releases/download/"
+                        f"{tag}/MM3A-Studio-{tag}-aarch64.pkg.tar.zst"
+                    ),
+                },
+            ],
+        }
+    ]
+    config = _package_config("mm3a-studio-pre-bin")
+    await sync_packages_from_config([config])
+    registry, _pkgs = await load_registry_from_db(_APP_CONFIG)
+    fetcher = FakeFetcher(text=json.dumps(payload)).as_fetcher()
+    service = PackageService(fetcher, registry)
+
+    with pytest.raises(CollectFailedError):
+        await service.collect_version("mm3a-studio-pre-bin")
+    pkg: Package = await Package.get(name="mm3a-studio-pre-bin")
+    assert await PackageVersion.filter(package=pkg, status="failed").count() == 1
+    assert await PackageVersion.filter(package=pkg, status="success").count() == 0
 
 
 def test_every_package_has_offline_coverage() -> None:

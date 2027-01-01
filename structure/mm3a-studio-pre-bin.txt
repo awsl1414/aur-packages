@@ -1,4 +1,4 @@
-# 来源：awsl1414/mm3a-studio GitHub Releases MM3A-Studio-v<ver>-<pre>-<arch>.pkg.tar.zst（预览版通道，与正式版 W119A 约定布局一致）
+# 来源：awsl1414/mm3a-studio GitHub Releases MM3A-Studio-v<ver>-rc.<N>-<arch>.pkg.tar.zst（预览版通道，与正式版 W119A 约定布局一致）
 # 注意：package() 仅解出 usr/，上游包根下的 .PKGINFO/.MTREE/.BUILDINFO/.INSTALL 不会进入最终产物
 # 架构：x86_64 / aarch64
 # 记录日期：2027-01-01（待首个预览版 Release 发布后可用实际解包结果复核）

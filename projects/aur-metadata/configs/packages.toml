@@ -451,9 +451,9 @@ expr = "assets[?starts_with(name, 'MM3A-Studio-v') && ends_with(name, '-x86_64.p
 kind = "jmespath"
 expr = "assets[?starts_with(name, 'MM3A-Studio-v') && ends_with(name, '-aarch64.pkg.tar.zst')].browser_download_url | [0]"
 
-# MM3A Studio Pre-release：追踪 dev 分支的 GitHub Releases 预发布通道（prerelease=true 且非 draft）。
-# tag 形如 vX.Y.Z-beta.N / vX.Y.Z-rc.N / vX.Y.Z-alpha.N，Pacman pkgver 不允许连字符，
-# 用 template 归一化为 X.Y.Z_beta.N / X.Y.Z_rc.N（保证 beta.10 > beta.2 与 rc.1 > beta.10）。
+# MM3A Studio Pre-release：追踪 dev 分支的 GitHub Releases 预览版通道（prerelease=true 且非 draft）。
+# 唯一 tag 范式为 vX.Y.Z-rc.N（N >= 1）；Pacman pkgver 不允许连字符，
+# 用 template 归一化为 X.Y.Z_rc.N（保证 rc.10 > rc.2），非 rc 标签 fail-loud。
 [[packages]]
 name = "mm3a-studio-pre-bin"
 parser_type = "rule"
@@ -465,8 +465,8 @@ compute_hashes = false
 [packages.parser_config.version]
 kind = "jmespath"
 expr = "[?prerelease && !draft] | [0].tag_name"
-regex = '^v(\d+\.\d+\.\d+)-(alpha|beta|rc)\.(\d+)$'
-template = "{0}_{1}.{2}"
+regex = '^v(\d+\.\d+\.\d+)-rc\.([1-9]\d*)$'
+template = "{0}_rc.{1}"
 
 [packages.parser_config.url.x86_64]
 kind = "jmespath"

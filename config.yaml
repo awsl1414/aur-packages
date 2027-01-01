@@ -388,7 +388,7 @@ packages:
         x86_64: "MM3A-Studio-v*-x86_64.pkg.tar.zst"
         aarch64: "MM3A-Studio-v*-aarch64.pkg.tar.zst"
 
-  # MM3A Studio Pre-release：追踪 dev 分支预发布（vX.Y.Z-alpha.N / -beta.N / -rc.N），
+  # MM3A Studio Pre-release：追踪 dev 分支预览版（唯一范式 vX.Y.Z-rc.N，N >= 1），
   # 规则与 packages.toml 的 mm3a-studio-pre-bin 同步。
   mm3a-studio-pre-bin:
     name: mm3a-studio-pre-bin
@@ -403,8 +403,8 @@ packages:
       prerelease: true
       version:
         - source: tag_name
-          regex: '^v(\d+\.\d+\.\d+)-(alpha|beta|rc)\.(\d+)$'
-          template: "{0}_{1}.{2}"
+          regex: '^v(\d+\.\d+\.\d+)-rc\.([1-9]\d*)$'
+          template: "{0}_rc.{1}"
       assets:
         x86_64: "MM3A-Studio-v*-x86_64.pkg.tar.zst"
         aarch64: "MM3A-Studio-v*-aarch64.pkg.tar.zst"
