@@ -55,6 +55,22 @@ b2sums_aarch64=('eeee')
 """
 
 
+_MM3A_PKGBUILD = """\
+pkgname=mm3a-studio-bin
+pkgver=1.0.0
+pkgrel=1
+arch=('x86_64' 'aarch64')
+noextract=(
+    "MM3A-Studio-v${pkgver}-x86_64.pkg.tar.zst"
+    "MM3A-Studio-v${pkgver}-aarch64.pkg.tar.zst"
+)
+source_x86_64=("MM3A-Studio-v${pkgver}-x86_64.pkg.tar.zst::https://github.com/awsl1414/mm3a-studio/releases/download/v1.0.0/MM3A-Studio-v1.0.0-x86_64.pkg.tar.zst")
+source_aarch64=("MM3A-Studio-v${pkgver}-aarch64.pkg.tar.zst::https://github.com/awsl1414/mm3a-studio/releases/download/v1.0.0/MM3A-Studio-v1.0.0-aarch64.pkg.tar.zst")
+b2sums_x86_64=('SKIP')
+b2sums_aarch64=('SKIP')
+"""
+
+
 class _FakeDownloader:
     """桩下载器：按架构写入确定的字节，记录请求 URL；不启动 aria2c。
 
@@ -559,3 +575,77 @@ async def test_downgrade_without_server_hash_downloads_to_verify(
     assert await updater.update_package("qingjian", _qingjian_config()) is True
     assert pkgbuild.read_text(encoding="utf-8") == _QINGJIAN_PKGBUILD
     assert downloader.requested_urls == {"x86_64": _QINGJIAN_V0_5_URL}
+
+
+# ── noextract + :: 别名 + SKIP 占位（mm3a-studio-bin 初始接入形态） ────────────
+
+
+async def test_aliased_noextract_skip_replaced_on_same_version(tmp_path: Path) -> None:
+    """首次发版（同为 1.0.0）：SKIP 被真实 b2 校验和替换，别名与 noextract 原样保留"""
+    pkgbuild = _write_pkgbuild(tmp_path, _MM3A_PKGBUILD)
+    x64 = (
+        "https://github.com/awsl1414/mm3a-studio/releases/download/v1.0.0/"
+        "MM3A-Studio-v1.0.0-x86_64.pkg.tar.zst"
+    )
+    arm = (
+        "https://github.com/awsl1414/mm3a-studio/releases/download/v1.0.0/"
+        "MM3A-Studio-v1.0.0-aarch64.pkg.tar.zst"
+    )
+    config = PackageConfig(
+        name="mm3a-studio-bin",
+        pkgbuild="PKGBUILD",
+        arch=["x86_64", "aarch64"],
+        update_source_url=True,
+    )
+    updater, downloader = _updater(
+        tmp_path, _metadata_body("1.0.0", {"x86_64": x64, "aarch64": arm})
+    )
+
+    assert await updater.update_package("mm3a-studio-bin", config) is True
+
+    content = pkgbuild.read_text(encoding="utf-8")
+    checksum = downloader.expected_checksum()
+    assert "pkgver=1.0.0" in content
+    assert "pkgrel=2" in content
+    assert f"b2sums_x86_64=('{checksum}')" in content
+    assert f"b2sums_aarch64=('{checksum}')" in content
+    assert '"MM3A-Studio-v${pkgver}-x86_64.pkg.tar.zst"' in content
+    assert f'source_x86_64=("MM3A-Studio-v${{pkgver}}-x86_64.pkg.tar.zst::{x64}")' in content
+    assert f'source_aarch64=("MM3A-Studio-v${{pkgver}}-aarch64.pkg.tar.zst::{arm}")' in content
+
+
+async def test_aliased_noextract_version_bump_updates_literal_url(
+    tmp_path: Path,
+) -> None:
+    """1.0.0 → 1.1.0：保留 ${pkgver} 别名与 noextract，字面 URL、pkgver 与校验和全部更新"""
+    pkgbuild = _write_pkgbuild(tmp_path, _MM3A_PKGBUILD)
+    x64 = (
+        "https://github.com/awsl1414/mm3a-studio/releases/download/v1.1.0/"
+        "MM3A-Studio-v1.1.0-x86_64.pkg.tar.zst"
+    )
+    arm = (
+        "https://github.com/awsl1414/mm3a-studio/releases/download/v1.1.0/"
+        "MM3A-Studio-v1.1.0-aarch64.pkg.tar.zst"
+    )
+    config = PackageConfig(
+        name="mm3a-studio-bin",
+        pkgbuild="PKGBUILD",
+        arch=["x86_64", "aarch64"],
+        update_source_url=True,
+    )
+    updater, downloader = _updater(
+        tmp_path, _metadata_body("1.1.0", {"x86_64": x64, "aarch64": arm})
+    )
+
+    assert await updater.update_package("mm3a-studio-bin", config) is True
+
+    content = pkgbuild.read_text(encoding="utf-8")
+    checksum = downloader.expected_checksum()
+    assert "pkgver=1.1.0" in content
+    assert "pkgrel=1" in content
+    assert '"MM3A-Studio-v${pkgver}-x86_64.pkg.tar.zst"' in content
+    assert '"MM3A-Studio-v${pkgver}-aarch64.pkg.tar.zst"' in content
+    assert f'source_x86_64=("MM3A-Studio-v${{pkgver}}-x86_64.pkg.tar.zst::{x64}")' in content
+    assert f'source_aarch64=("MM3A-Studio-v${{pkgver}}-aarch64.pkg.tar.zst::{arm}")' in content
+    assert f"b2sums_x86_64=('{checksum}')" in content
+    assert f"b2sums_aarch64=('{checksum}')" in content

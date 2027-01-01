@@ -424,3 +424,29 @@ expr = "[?prerelease && !draft && starts_with(tag_name, 'v')] | [0].assets[?star
 [packages.parser_config.url.aarch64]
 kind = "jmespath"
 expr = "[?prerelease && !draft && starts_with(tag_name, 'v')] | [0].assets[?starts_with(name, 'wowtype_') && ends_with(name, '_ubuntu24.04_arm64.deb')].browser_download_url | [0]"
+
+# MM3A Studio：MOONDROP MM3A (MD-SP-007) 桌面端、单拥有者守护进程与 CLI。
+# GitHub Releases 提供原生 Arch Linux pacman 安装包（x86_64 与 aarch64），
+# 资产名形如 MM3A-Studio-v<ver>-x86_64.pkg.tar.zst / -aarch64.pkg.tar.zst。
+# 版本取 tag_name，正则限死三段式，tag 方案变更时 fail-loud。
+[[packages]]
+name = "mm3a-studio-bin"
+parser_type = "rule"
+fetch_url = "https://api.github.com/repos/awsl1414/mm3a-studio/releases/latest"
+archs = ["x86_64", "aarch64"]
+interval_seconds = 14400
+compute_hashes = false
+
+[packages.parser_config.version]
+kind = "jmespath"
+expr = "tag_name"
+regex = '^v(\d+\.\d+\.\d+)$'
+group = 1
+
+[packages.parser_config.url.x86_64]
+kind = "jmespath"
+expr = "assets[?starts_with(name, 'MM3A-Studio-v') && ends_with(name, '-x86_64.pkg.tar.zst')].browser_download_url | [0]"
+
+[packages.parser_config.url.aarch64]
+kind = "jmespath"
+expr = "assets[?starts_with(name, 'MM3A-Studio-v') && ends_with(name, '-aarch64.pkg.tar.zst')].browser_download_url | [0]"

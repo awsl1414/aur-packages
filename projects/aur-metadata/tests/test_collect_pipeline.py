@@ -248,6 +248,18 @@ _SOURCES: dict[str, dict[str, Any]] = {
             },
         },
     },
+    # awsl1414/mm3a-studio 尚未推送首个 v1.0.0 Release tag，此处暂用与 W119A
+    # 发布流水线资产命名结构等价的 GitHub Releases JSON 夹具；待首次发版后可替换或自动生效。
+    "mm3a-studio-bin": {
+        "file": "mm3a_studio_release_latest.json",
+        "expected": {
+            "version": "1.0.0",
+            "urls": {
+                "x86_64": "https://github.com/awsl1414/mm3a-studio/releases/download/v1.0.0/MM3A-Studio-v1.0.0-x86_64.pkg.tar.zst",
+                "aarch64": "https://github.com/awsl1414/mm3a-studio/releases/download/v1.0.0/MM3A-Studio-v1.0.0-aarch64.pkg.tar.zst",
+            },
+        },
+    },
 }
 
 

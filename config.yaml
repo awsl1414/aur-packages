@@ -368,3 +368,22 @@ packages:
       assets:
         x86_64: "wowtype_*_ubuntu24.04_amd64.deb"
         aarch64: "wowtype_*_ubuntu24.04_arm64.deb"
+
+  # MM3A Studio：原生 Arch Linux pacman 包（x86_64 + aarch64），规则与 packages.toml 同步。
+  mm3a-studio-bin:
+    name: mm3a-studio-bin
+    pkgbuild: "packages/mm3a-studio-bin/PKGBUILD"
+    update_source_url: true
+    enable: true
+    arch:
+      - x86_64
+      - aarch64
+    github:
+      repo: awsl1414/mm3a-studio
+      version:
+        - source: tag_name
+          regex: '^v(\d+\.\d+\.\d+)$'
+          group: 1
+      assets:
+        x86_64: "MM3A-Studio-v*-x86_64.pkg.tar.zst"
+        aarch64: "MM3A-Studio-v*-aarch64.pkg.tar.zst"

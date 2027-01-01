@@ -1,0 +1,39 @@
+# Maintainer: logan_reed <liulingzhang.work@icloud.com>
+
+pkgname=mm3a-studio-bin
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='MOONDROP MM3A (MD-SP-007) desktop studio, single-owner daemon, and CLI'
+arch=('x86_64' 'aarch64')
+url='https://github.com/awsl1414/mm3a-studio'
+license=('MIT')
+depends=(
+    'bluez-libs'
+    'gtk3'
+    'hidapi'
+    'libayatana-appindicator'
+    'systemd-libs'
+    'webkit2gtk-4.1'
+)
+provides=("mm3a-studio=${pkgver}")
+conflicts=('mm3a-studio' 'mm3a-studio-git')
+options=('!strip' '!debug')
+install=${pkgname}.install
+
+noextract=(
+    "MM3A-Studio-v${pkgver}-x86_64.pkg.tar.zst"
+    "MM3A-Studio-v${pkgver}-aarch64.pkg.tar.zst"
+)
+# source URL 保持字面量以便 aur-auto-update 在 update_source_url=true 时直接改写；
+# :: 左侧别名保留 ${pkgver}，与 noextract 及 package() 解包名同步。
+source_x86_64=("MM3A-Studio-v${pkgver}-x86_64.pkg.tar.zst::https://github.com/awsl1414/mm3a-studio/releases/download/v1.0.0/MM3A-Studio-v1.0.0-x86_64.pkg.tar.zst")
+source_aarch64=("MM3A-Studio-v${pkgver}-aarch64.pkg.tar.zst::https://github.com/awsl1414/mm3a-studio/releases/download/v1.0.0/MM3A-Studio-v1.0.0-aarch64.pkg.tar.zst")
+# awsl1414/mm3a-studio 尚未发布首个 v1.0.0 Release，暂置 SKIP 占位；
+# 首次发版后 aur-auto-update 会下载产物并自动替换为真实 b2 校验和。
+b2sums_x86_64=('SKIP')
+b2sums_aarch64=('SKIP')
+
+package() {
+    # 仅解出 usr/，避免把上游包内的 .PKGINFO/.MTREE/.BUILDINFO/.INSTALL 混入 ${pkgdir}
+    bsdtar --no-same-owner -xf "${srcdir}/MM3A-Studio-v${pkgver}-${CARCH}.pkg.tar.zst" -C "${pkgdir}" usr
+}
