@@ -1,0 +1,36 @@
+# 来源：awsl1414/mm3a-studio GitHub Releases MM3A-Studio-v<ver>-<pre>-<arch>.pkg.tar.zst（预览版通道，与正式版 W119A 约定布局一致）
+# 注意：package() 仅解出 usr/，上游包根下的 .PKGINFO/.MTREE/.BUILDINFO/.INSTALL 不会进入最终产物
+# 架构：x86_64 / aarch64
+# 记录日期：2027-01-01（待首个预览版 Release 发布后可用实际解包结果复核）
+usr/
+usr/bin/
+usr/bin/mm3a-cli*
+usr/bin/mm3a-daemon*
+usr/bin/mm3a-studio*
+usr/lib/
+usr/lib/systemd/
+usr/lib/systemd/user/
+usr/lib/systemd/user/mm3a-daemon.service
+usr/lib/udev/
+usr/lib/udev/rules.d/
+usr/lib/udev/rules.d/70-mm3a-studio.rules
+usr/share/
+usr/share/applications/
+usr/share/applications/mm3a-studio.desktop
+usr/share/icons/
+usr/share/icons/hicolor/
+usr/share/icons/hicolor/128x128/
+usr/share/icons/hicolor/128x128/apps/
+usr/share/icons/hicolor/128x128/apps/mm3a-studio.png
+usr/share/icons/hicolor/256x256/
+usr/share/icons/hicolor/256x256/apps/
+usr/share/icons/hicolor/256x256/apps/mm3a-studio.png
+usr/share/icons/hicolor/32x32/
+usr/share/icons/hicolor/32x32/apps/
+usr/share/icons/hicolor/32x32/apps/mm3a-studio.png
+usr/share/icons/hicolor/512x512/
+usr/share/icons/hicolor/512x512/apps/
+usr/share/icons/hicolor/512x512/apps/mm3a-studio.png
+usr/share/licenses/
+usr/share/licenses/mm3a-studio/
+usr/share/licenses/mm3a-studio/LICENSE

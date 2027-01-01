@@ -15,6 +15,7 @@ pkgbase = mm3a-studio-bin
 	depends = webkit2gtk-4.1
 	provides = mm3a-studio=1.0.0
 	conflicts = mm3a-studio
+	conflicts = mm3a-studio-pre-bin
 	conflicts = mm3a-studio-git
 	noextract = MM3A-Studio-v1.0.0-x86_64.pkg.tar.zst
 	noextract = MM3A-Studio-v1.0.0-aarch64.pkg.tar.zst

@@ -260,6 +260,18 @@ _SOURCES: dict[str, dict[str, Any]] = {
             },
         },
     },
+    # 结构等价桩：待首个预览版 Release 发布后可替换为真实抓包。
+    # 夹具前置 draft prerelease 与 stable release，验证选择器只采最新非草稿预发布。
+    "mm3a-studio-pre-bin": {
+        "file": "mm3a_studio_releases_prerelease.json",
+        "expected": {
+            "version": "1.1.0_beta.1",
+            "urls": {
+                "x86_64": "https://github.com/awsl1414/mm3a-studio/releases/download/v1.1.0-beta.1/MM3A-Studio-v1.1.0-beta.1-x86_64.pkg.tar.zst",
+                "aarch64": "https://github.com/awsl1414/mm3a-studio/releases/download/v1.1.0-beta.1/MM3A-Studio-v1.1.0-beta.1-aarch64.pkg.tar.zst",
+            },
+        },
+    },
 }
 
 
@@ -343,6 +355,56 @@ async def test_pipeline_records_failure_when_fetch_fails() -> None:
     pkg: Package = await Package.get(name="qingjian")
     assert await PackageVersion.filter(package=pkg, status="failed").count() == 1
     assert await PackageVersion.filter(package=pkg, status="success").count() == 0
+
+
+@pytest.mark.usefixtures("db")
+@pytest.mark.parametrize(
+    ("tag", "expected_version"),
+    [
+        ("v1.1.0-beta.1", "1.1.0_beta.1"),
+        ("v1.1.0-rc.1", "1.1.0_rc.1"),
+        ("v1.1.0-alpha.2", "1.1.0_alpha.2"),
+    ],
+)
+async def test_mm3a_pre_normalizes_prerelease_tags(
+    tag: str, expected_version: str
+) -> None:
+    """mm3a-studio-pre-bin：alpha/beta/rc 预发布标签归一化为无连字符的 Pacman pkgver"""
+    payload = [
+        {
+            "tag_name": tag,
+            "draft": False,
+            "prerelease": True,
+            "assets": [
+                {
+                    "name": f"MM3A-Studio-{tag}-x86_64.pkg.tar.zst",
+                    "browser_download_url": (
+                        f"https://github.com/awsl1414/mm3a-studio/releases/download/"
+                        f"{tag}/MM3A-Studio-{tag}-x86_64.pkg.tar.zst"
+                    ),
+                },
+                {
+                    "name": f"MM3A-Studio-{tag}-aarch64.pkg.tar.zst",
+                    "browser_download_url": (
+                        f"https://github.com/awsl1414/mm3a-studio/releases/download/"
+                        f"{tag}/MM3A-Studio-{tag}-aarch64.pkg.tar.zst"
+                    ),
+                },
+            ],
+        }
+    ]
+    config = _package_config("mm3a-studio-pre-bin")
+    await sync_packages_from_config([config])
+    registry, _pkgs = await load_registry_from_db(_APP_CONFIG)
+    fetcher = FakeFetcher(text=json.dumps(payload)).as_fetcher()
+    service = PackageService(fetcher, registry)
+    await service.collect_version("mm3a-studio-pre-bin")
+
+    row: PackageVersion = await PackageVersion.get(
+        package__name="mm3a-studio-pre-bin", status="success"
+    )
+    assert row.version == expected_version
+    assert "-" not in row.version
 
 
 def test_every_package_has_offline_coverage() -> None:

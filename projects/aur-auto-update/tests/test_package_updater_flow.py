@@ -70,6 +70,21 @@ b2sums_x86_64=('SKIP')
 b2sums_aarch64=('SKIP')
 """
 
+_MM3A_PRE_PKGBUILD = """\
+pkgname=mm3a-studio-pre-bin
+pkgver=1.0.0_beta.1
+pkgrel=1
+arch=('x86_64' 'aarch64')
+noextract=(
+    "${pkgname}-v${pkgver}-${pkgrel}-x86_64.pkg.tar.zst"
+    "${pkgname}-v${pkgver}-${pkgrel}-aarch64.pkg.tar.zst"
+)
+source_x86_64=("${pkgname}-v${pkgver}-${pkgrel}-x86_64.pkg.tar.zst::https://github.com/awsl1414/mm3a-studio/releases/download/v1.0.0-beta.1/MM3A-Studio-v1.0.0-beta.1-x86_64.pkg.tar.zst")
+source_aarch64=("${pkgname}-v${pkgver}-${pkgrel}-aarch64.pkg.tar.zst::https://github.com/awsl1414/mm3a-studio/releases/download/v1.0.0-beta.1/MM3A-Studio-v1.0.0-beta.1-aarch64.pkg.tar.zst")
+b2sums_x86_64=('SKIP')
+b2sums_aarch64=('SKIP')
+"""
+
 
 class _FakeDownloader:
     """桩下载器：按架构写入确定的字节，记录请求 URL；不启动 aria2c。
@@ -649,3 +664,84 @@ async def test_aliased_noextract_version_bump_updates_literal_url(
     assert f'source_aarch64=("MM3A-Studio-v${{pkgver}}-aarch64.pkg.tar.zst::{arm}")' in content
     assert f"b2sums_x86_64=('{checksum}')" in content
     assert f"b2sums_aarch64=('{checksum}')" in content
+
+
+# ── mm3a-studio-pre-bin 预发布通道改写流程 ──────────────────────────────────
+
+
+async def test_mm3a_pre_version_bump_normalizes_and_rewrites(tmp_path: Path) -> None:
+    """1.0.0_beta.1 → 1.1.0_beta.1：pkgver 无连字符，双架构 URL 与 b2sums 完整改写"""
+    pkgbuild = _write_pkgbuild(tmp_path, _MM3A_PRE_PKGBUILD)
+    config = PackageConfig(
+        name="mm3a-studio-pre-bin",
+        pkgbuild="PKGBUILD",
+        arch=["x86_64", "aarch64"],
+        update_source_url=True,
+    )
+    x64 = (
+        "https://github.com/awsl1414/mm3a-studio/releases/download/v1.1.0-beta.1/"
+        "MM3A-Studio-v1.1.0-beta.1-x86_64.pkg.tar.zst"
+    )
+    arm = (
+        "https://github.com/awsl1414/mm3a-studio/releases/download/v1.1.0-beta.1/"
+        "MM3A-Studio-v1.1.0-beta.1-aarch64.pkg.tar.zst"
+    )
+    updater, downloader = _updater(
+        tmp_path, _metadata_body("1.1.0_beta.1", {"x86_64": x64, "aarch64": arm})
+    )
+
+    assert await updater.update_package("mm3a-studio-pre-bin", config) is True
+
+    content = pkgbuild.read_text(encoding="utf-8")
+    checksum = downloader.expected_checksum()
+    assert "pkgver=1.1.0_beta.1" in content
+    assert "pkgver=" in content and "-" not in content.split("pkgver=", 1)[1].splitlines()[0]
+    assert "pkgrel=1" in content
+    assert '"${pkgname}-v${pkgver}-${pkgrel}-x86_64.pkg.tar.zst"' in content
+    assert '"${pkgname}-v${pkgver}-${pkgrel}-aarch64.pkg.tar.zst"' in content
+    assert (
+        f'source_x86_64=("${{pkgname}}-v${{pkgver}}-${{pkgrel}}-x86_64.pkg.tar.zst::{x64}")'
+        in content
+    )
+    assert (
+        f'source_aarch64=("${{pkgname}}-v${{pkgver}}-${{pkgrel}}-aarch64.pkg.tar.zst::{arm}")'
+        in content
+    )
+    assert f"b2sums_x86_64=('{checksum}')" in content
+    assert f"b2sums_aarch64=('{checksum}')" in content
+
+
+async def test_mm3a_pre_double_digit_beta_and_rc_progression(tmp_path: Path) -> None:
+    """beta.2 → beta.10 → rc.1：验证数值序与预发布标识序均可触发改写且 pkgver 无 '-'"""
+    pkgbuild = _write_pkgbuild(tmp_path, _MM3A_PRE_PKGBUILD)
+    config = PackageConfig(
+        name="mm3a-studio-pre-bin",
+        pkgbuild="PKGBUILD",
+        arch=["x86_64", "aarch64"],
+        update_source_url=True,
+    )
+    for pkgver, tag in [
+        ("1.1.0_beta.2", "v1.1.0-beta.2"),
+        ("1.1.0_beta.10", "v1.1.0-beta.10"),
+        ("1.1.0_rc.1", "v1.1.0-rc.1"),
+    ]:
+        x64 = (
+            f"https://github.com/awsl1414/mm3a-studio/releases/download/{tag}/"
+            f"MM3A-Studio-{tag}-x86_64.pkg.tar.zst"
+        )
+        arm = (
+            f"https://github.com/awsl1414/mm3a-studio/releases/download/{tag}/"
+            f"MM3A-Studio-{tag}-aarch64.pkg.tar.zst"
+        )
+        updater, downloader = _updater(
+            tmp_path, _metadata_body(pkgver, {"x86_64": x64, "aarch64": arm})
+        )
+        assert await updater.update_package("mm3a-studio-pre-bin", config) is True
+        content = pkgbuild.read_text(encoding="utf-8")
+        checksum = downloader.expected_checksum()
+        assert f"pkgver={pkgver}" in content
+        assert "-" not in pkgver
+        assert f"::{x64}" in content
+        assert f"::{arm}" in content
+        assert f"b2sums_x86_64=('{checksum}')" in content
+        assert f"b2sums_aarch64=('{checksum}')" in content

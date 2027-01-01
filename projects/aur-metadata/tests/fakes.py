@@ -50,6 +50,7 @@ DEFAULT_PACKAGE_NAMES: set[str] = {
     "easytier-gui-nightly-bin",
     "wowtype-pre-bin",
     "mm3a-studio-bin",
+    "mm3a-studio-pre-bin",
 }
 
 

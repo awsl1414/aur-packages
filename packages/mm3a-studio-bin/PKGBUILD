@@ -16,7 +16,7 @@ depends=(
     'webkit2gtk-4.1'
 )
 provides=("mm3a-studio=${pkgver}")
-conflicts=('mm3a-studio' 'mm3a-studio-git')
+conflicts=('mm3a-studio' 'mm3a-studio-pre-bin' 'mm3a-studio-git')
 options=('!strip' '!debug')
 install=${pkgname}.install
 
